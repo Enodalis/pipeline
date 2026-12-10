@@ -11,7 +11,8 @@ Lis INTENT.md avant tout travail
 CRM de prospection local et mono-utilisateur pour Enodalis. **`INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
-État actuel : squelette seul (une page « Pipeline »), aucune fonctionnalité, pas encore de base ni de tests.
+État actuel : squelette seul (une page « Pipeline ») et un exemple vide par couche, aucune fonctionnalité, pas
+encore de base.
 
 ## Commandes
 
@@ -20,9 +21,15 @@ pnpm install
 pnpm dev      # http://localhost:3000
 pnpm build
 pnpm lint     # ESLint 10, flat config (eslint-config-next core-web-vitals + typescript)
+pnpm test     # Vitest 5, passage unique (vitest run)
+pnpm test:watch
+pnpm test src/data/example-repository.test.ts   # un seul fichier
+pnpm test -t "un dépôt vide"                    # par nom de test
 ```
 
-Aucun framework de test n'est installé ; il n'y a donc pas encore de commande de test.
+Tests colocalisés (`src/**/*.test.{ts,tsx}`), environnement `node` par défaut. Un test de composant passe en
+jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` sont résolus par l'option native
+`resolve.tsconfigPaths` de Vite 8 (pas de plugin `vite-tsconfig-paths`). jsdom 31 exige Node 24.15 ou plus.
 
 ## Branches et dépôt
 
@@ -44,7 +51,20 @@ Aucun framework de test n'est installé ; il n'y a donc pas encore de commande d
   module natif ajouté plus tard (ex. un driver SQLite) devra y être autorisé.
 - Fins de ligne forcées en LF par `.gitattributes`.
 
-## Architecture visée (d'après INTENT.md)
+## Architecture en 3 couches
+
+| Couche | Dossier | Rôle |
+|---|---|---|
+| Présentation | `src/app/`, `src/components/` | Routes Next et composants ; appelle les services |
+| Service | `src/services/` | Règles métier et orchestration, sans React ni accès à la base |
+| Données | `src/data/` | Seul accès à la base ; expose des interfaces de dépôt |
+
+Sens des dépendances : présentation → service → données. Un service reçoit son dépôt en paramètre
+(`createExampleService(repo)`) et n'en importe que le type. Une règle ESLint `no-restricted-imports`
+(`eslint.config.mjs`) interdit à `src/app/**` et `src/components/**` d'importer la couche données. Les
+fichiers `example-*` sont des exemples vides du patron, à remplacer par le vrai code.
+
+## Ce qu'impose INTENT.md
 
 - **Seule la couche données parle à la base.** Changer de base ne doit modifier que cette couche : l'écran, les
   routes et les règles métier passent par elle, jamais par le driver directement.

@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+## Projet
+
+CRM de prospection local et mono-utilisateur pour Enodalis. **`INTENT.md` fait foi** : périmètre, étapes du
+pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
+
+État actuel : squelette seul (une page « Pipeline »), aucune fonctionnalité, pas encore de base ni de tests.
+
+## Commandes
+
+```bash
+pnpm install
+pnpm dev      # http://localhost:3000
+pnpm build
+pnpm lint     # ESLint 10, flat config (eslint-config-next core-web-vitals + typescript)
+```
+
+Aucun framework de test n'est installé ; il n'y a donc pas encore de commande de test.
+
+## Branches et dépôt
+
+- On travaille **uniquement sur `dev`**. `main` ne reçoit que des fusions depuis `dev`.
+- Le dépôt GitHub (`Enodalis/pipeline`) est **public**. Les fichiers de base (`*.db`, `*.sqlite*`, `/data/`)
+  sont ignorés exprès : ils contiendront des données personnelles de dirigeants. Ne jamais les versionner,
+  ni mettre de vraies données de prospects dans des fixtures ou des tests.
+- L'identité git du dépôt est configurée en local avec l'adresse noreply GitHub du compte.
+
+## Stack et pièges
+
+- Next.js 16 (App Router, `src/`, alias `@/*` → `src/*`), React 19, TypeScript strict, Tailwind 4.
+- Les API ont changé par rapport aux versions connues : consulter `node_modules/next/dist/docs/` avant d'écrire
+  du code Next (voir `AGENTS.md`).
+- `next.config.ts` active `cacheComponents` et `partialPrefetching` : la lecture de données dynamiques (la base
+  locale) doit suivre les règles de Cache Components (Suspense, `"use cache"`). Vérifier dans la doc embarquée.
+- Tailwind passe par le loader Turbopack `@tailwindcss/turbopack` déclaré dans `next.config.ts`, pas par PostCSS.
+- `pnpm-workspace.yaml` bloque les scripts d'installation de `sharp` et `unrs-resolver` (`allowBuilds`). Un
+  module natif ajouté plus tard (ex. un driver SQLite) devra y être autorisé.
+- Fins de ligne forcées en LF par `.gitattributes`.
+
+## Architecture visée (d'après INTENT.md)
+
+- **Seule la couche données parle à la base.** Changer de base ne doit modifier que cette couche : l'écran, les
+  routes et les règles métier passent par elle, jamais par le driver directement.
+- **Deux entrées sur les mêmes données** : l'écran web, et un agent qui ajoute, lit et met à jour les prospects
+  sans passer par l'écran (y compris lister les prospects à relancer et enregistrer une relance faite). Le moyen
+  d'accès de l'agent (API HTTP de Next, qui exige que le serveur tourne, ou accès direct à la couche données
+  par CLI/MCP) n'est pas encore tranché.
+- **Règles métier testées** : calcul des relances, mise en sommeil, traitement des prospects « opposés ». Elles
+  doivent rester des fonctions pures, indépendantes de la base et de Next, pour être testables seules.
+- Le SIREN est la clé de dédoublonnage et sert à interroger la source publique officielle des entreprises
+  (état, CA). Un CA absent est un cas normal, pas une erreur.
+- Un seul écran : compteurs par étape en haut, liste triée dessous, fiche dépliée sur place. Pas d'auth, pas
+  d'accès hors du PC.

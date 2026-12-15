@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProspectForm, type ActionAjout, type EtatFormulaire } from "@/components/prospect-form";
+import { unProspect } from "../fixtures/prospect";
 
 afterEach(cleanup);
 
@@ -58,14 +59,7 @@ describe("couche présentation : ProspectForm", () => {
   test("signale la fiche existante quand le SIREN est déjà enregistré", async () => {
     const action = async (): Promise<EtatFormulaire> => ({
       statut: "doublon",
-      existant: {
-        id: 1,
-        nom: "Courtage Exemple",
-        siren: "123456789",
-        etape: "a_contacter",
-        aCompleter: true,
-        provenance: "Saisie manuelle",
-      },
+      existant: unProspect({ id: 1, siren: "123456789" }),
       saisie: { nom: "", siren: "123456789" },
     });
     ouvrirEtEnvoyer(action, { siren: "123456789" });
@@ -77,17 +71,24 @@ describe("couche présentation : ProspectForm", () => {
   test("confirme l'ajout", async () => {
     const action = async (): Promise<EtatFormulaire> => ({
       statut: "cree",
-      prospect: {
-        id: 1,
-        nom: "Courtage Exemple",
-        siren: null,
-        etape: "a_contacter",
-        aCompleter: true,
-        provenance: "Saisie manuelle",
-      },
+      prospect: unProspect({ id: 1 }),
       saisie: { nom: "Courtage Exemple", siren: "" },
     });
     ouvrirEtEnvoyer(action, { nom: "Courtage Exemple" });
     expect(await screen.findByText("Courtage Exemple ajoutée.")).toBeDefined();
+  });
+
+  test("refuse un SIREN marqué « opposé », avec un message clair (lot 4)", async () => {
+    const action = async (): Promise<EtatFormulaire> => ({
+      statut: "oppose",
+      existant: unProspect({ id: 1, siren: "123456789", oppose: true }),
+      saisie: { nom: "", siren: "123456789" },
+    });
+    ouvrirEtEnvoyer(action, { siren: "123456789" });
+    expect(
+      await screen.findByText(
+        "Courtage Exemple s'est opposé à la prospection commerciale : il ne peut pas être ajouté.",
+      ),
+    ).toBeDefined();
   });
 });

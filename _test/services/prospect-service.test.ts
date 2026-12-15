@@ -7,6 +7,63 @@ function service() {
   return createProspectService(createInMemoryProspectRepository());
 }
 
+describe("couche service : le même SIREN ajouté au même moment ailleurs (#11)", () => {
+  /** Un dépôt où, juste après la vérification par SIREN, un autre onglet (ou l'agent) enregistre ce SIREN. */
+  function depotAvecAjoutConcurrent() {
+    const repo = createInMemoryProspectRepository();
+    let concurrentPasse = false;
+    return {
+      ...repo,
+      async trouverParSiren(siren: string) {
+        const trouve = await repo.trouverParSiren(siren);
+        if (!concurrentPasse) {
+          concurrentPasse = true;
+          await repo.ajouter(uneNouvelleFiche({ nom: "Ajouté ailleurs", siren, aCompleter: false }));
+        }
+        return trouve;
+      },
+    };
+  }
+
+  test("à l'écran, le second ajout est signalé comme doublon au lieu de planter", async () => {
+    const prospects = createProspectService(depotAvecAjoutConcurrent());
+    expect(await prospects.ajouter({ siren: "123456789" })).toEqual({
+      statut: "doublon",
+      existant: expect.objectContaining({ nom: "Ajouté ailleurs", siren: "123456789" }),
+    });
+    expect(await prospects.lister()).toHaveLength(1);
+  });
+
+  test("par l'agent, le second ajout est signalé comme doublon au lieu de planter", async () => {
+    const prospects = createProspectService(depotAvecAjoutConcurrent());
+    expect(
+      await prospects.ajouterDepuisAgent({ nom: "Courtage Exemple", siren: "123456789", provenance: "Annuaire fictif" }),
+    ).toEqual({ statut: "doublon", existant: expect.objectContaining({ nom: "Ajouté ailleurs" }) });
+    expect(await prospects.lister()).toHaveLength(1);
+  });
+
+  test("un échec d'enregistrement qui n'est pas un doublon remonte tel quel", async () => {
+    const repo = createInMemoryProspectRepository();
+    const prospects = createProspectService({
+      ...repo,
+      ajouter: async () => {
+        throw new Error("disque plein");
+      },
+    });
+    await expect(prospects.ajouter({ siren: "123456789" })).rejects.toThrow("disque plein");
+  });
+});
+
+describe("couche service : une étape inconnue lue en base (#14)", () => {
+  test("elle est signalée par une erreur qui nomme la fiche et l'étape, au lieu d'un badge vide", async () => {
+    const repo = createInMemoryProspectRepository();
+    const fiche = await repo.ajouter({ ...uneNouvelleFiche(), etape: "etape_disparue" });
+    const prospects = createProspectService(repo);
+
+    await expect(prospects.lister()).rejects.toThrow(`étape inconnue « etape_disparue » (fiche ${fiche.id})`);
+  });
+});
+
 describe("couche service : ProspectService.tableau et changerEtape (lot 2)", () => {
   async function avecTroisProspects() {
     const repo = createInMemoryProspectRepository();

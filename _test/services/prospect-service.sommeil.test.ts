@@ -77,6 +77,51 @@ describe("couche service : mise en sommeil (lot 6)", () => {
       prospect: { relancesFaites: 0, derniereRelance: null, dateEtape: contexte.horloge.jour, enSommeil: false },
     });
   });
+
+  test("valider l'étape déjà en cours ne remet ni le compteur ni le calendrier à zéro (#17)", async () => {
+    const contexte = service("2027-01-01");
+    const prospect = await unProspectAgent(contexte.prospects);
+    await contexte.prospects.changerEtape(prospect.id, { etape: "proposition_envoyee" });
+    await relancerNFois(contexte, prospect.id, 2);
+    const avant = (await contexte.prospects.lister())[0];
+
+    contexte.horloge.jour = "2027-01-10";
+    const resultat = await contexte.prospects.changerEtape(prospect.id, { etape: "proposition_envoyee" });
+
+    expect(resultat).toMatchObject({
+      statut: "change",
+      prospect: {
+        relancesFaites: 2,
+        dateEtape: "2027-01-01",
+        derniereRelance: avant.derniereRelance,
+        prochaineRelance: "2027-01-15",
+      },
+    });
+  });
+
+  test("valider l'étape déjà en cours ne réveille pas un prospect en sommeil (#17)", async () => {
+    const contexte = service("2027-01-01");
+    const prospect = await unProspectAgent(contexte.prospects);
+    await relancerNFois(contexte, prospect.id, 4);
+
+    const resultat = await contexte.prospects.changerEtape(prospect.id, { etape: "a_contacter" });
+
+    expect(resultat).toMatchObject({ statut: "change", prospect: { enSommeil: true, relancesFaites: 4 } });
+  });
+
+  test("valider « Gagné » à nouveau corrige seulement la date de démarrage (#17)", async () => {
+    const contexte = service("2027-01-01");
+    const prospect = await unProspectAgent(contexte.prospects);
+    await contexte.prospects.changerEtape(prospect.id, { etape: "gagne", dateDemarrage: "2027-02-01" });
+
+    contexte.horloge.jour = "2027-01-20";
+    const resultat = await contexte.prospects.changerEtape(prospect.id, { etape: "gagne", dateDemarrage: "2027-03-01" });
+
+    expect(resultat).toMatchObject({
+      statut: "change",
+      prospect: { etape: "gagne", dateDemarrage: "2027-03-01", dateEtape: "2027-01-01" },
+    });
+  });
 });
 
 describe("couche service : réglages des relances (lot 6)", () => {
@@ -107,6 +152,31 @@ describe("couche service : réglages des relances (lot 6)", () => {
     const prospect = await unProspectAgent(contexte.prospects);
     await relancerNFois(contexte, prospect.id, 2);
     expect((await contexte.prospects.lister())[0]).toMatchObject({ enSommeil: true, relancesMax: 2 });
+  });
+
+  test("baisser le nombre de relances sous celles déjà faites met le prospect en sommeil (#18)", async () => {
+    const contexte = service("2027-01-01");
+    const prospect = await unProspectAgent(contexte.prospects);
+    await relancerNFois(contexte, prospect.id, 3);
+
+    await contexte.prospects.modifierReglages({ delaisProposition: [3, 7, 14, 21], delaiHebdo: 7, maxRelances: 2, rappelSommeilMois: 3 });
+
+    const { prospects: liste, compteurs } = await contexte.prospects.tableau();
+    expect(liste[0]).toMatchObject({ enSommeil: true, relancesFaites: 3, prochaineRelance: "2027-04-22" });
+    expect(compteurs.find((c) => c.groupe === "en_sommeil")!.nombre).toBe(1);
+  });
+
+  test("« Relancé » sur un prospect endormi par le réglage le réveille avec un nouveau départ (#18)", async () => {
+    const contexte = service("2027-01-01");
+    const prospect = await unProspectAgent(contexte.prospects);
+    await relancerNFois(contexte, prospect.id, 3);
+    await contexte.prospects.modifierReglages({ delaisProposition: [3, 7, 14, 21], delaiHebdo: 7, maxRelances: 2, rappelSommeilMois: 3 });
+
+    contexte.horloge.jour = "2027-04-22";
+    expect(await contexte.prospects.relance(prospect.id)).toMatchObject({
+      statut: "relance",
+      prospect: { enSommeil: false, relancesFaites: 0, dateEtape: "2027-04-22" },
+    });
   });
 
   test("des réglages invalides sont refusés et rien ne change", async () => {

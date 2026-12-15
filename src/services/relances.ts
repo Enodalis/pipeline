@@ -40,6 +40,15 @@ function sansRelance(prospect: EtatRelance): boolean {
 }
 
 /**
+ * En sommeil : mis en sommeil au clic « Relancé », ou parce qu'il a déjà fait autant de relances que le réglage
+ * en prévoit (le réglage a baissé depuis). Calculé à la lecture : modifier le réglage s'applique tout de suite.
+ */
+export function estEnSommeil(prospect: EtatRelance, reglages: ReglagesRelance): boolean {
+  if (sansRelance(prospect)) return false;
+  return prospect.enSommeil || prospect.relancesFaites >= reglages.maxRelances;
+}
+
+/**
  * La date de la prochaine relance, ou null s'il n'y en a pas.
  * - Après une proposition envoyée : un calendrier fixe compté depuis l'envoi (J+3, J+7, J+14, J+21 par défaut) ;
  *   au-delà, une relance par semaine depuis la dernière.
@@ -50,7 +59,7 @@ export function prochaineRelance(prospect: EtatRelance, reglages: ReglagesRelanc
   if (sansRelance(prospect) || prospect.dateEtape === null) return null;
   const { relancesFaites, dateEtape, derniereRelance } = prospect;
   // En sommeil : un rappel, quelques mois après la dernière relance, pour revenir avec un nouvel angle (lot 6).
-  if (prospect.enSommeil) return ajouterMois(derniereRelance ?? dateEtape, reglages.rappelSommeilMois);
+  if (estEnSommeil(prospect, reglages)) return ajouterMois(derniereRelance ?? dateEtape, reglages.rappelSommeilMois);
   if (prospect.etape === "proposition_envoyee" && relancesFaites < reglages.delaisProposition.length) {
     return ajouterJours(dateEtape, reglages.delaisProposition[relancesFaites]);
   }

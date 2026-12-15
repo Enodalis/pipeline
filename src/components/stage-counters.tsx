@@ -46,7 +46,7 @@ export function StageCounters({
                 className={cn(CASE, "bg-card", actif && CASE_ACTIVE)}
               >
                 <span className="flex items-center gap-2">
-                  <span aria-hidden className={cn("size-2 shrink-0 rounded-xs", PASTILLE[compteur.groupe])} />
+                  <span aria-hidden className={cn("size-2 shrink-0 rounded-sm", PASTILLE[compteur.groupe])} />
                   <span className="font-heading text-2xl font-semibold tabular-nums">{compteur.nombre}</span>
                 </span>
                 <span className="text-xs leading-tight text-muted-foreground">{compteur.libelle}</span>

@@ -37,7 +37,7 @@ Découpage et avancement : `docs/lots.md` et les issues GitHub au label `lot`.
 
 ```bash
 pnpm install
-pnpm dev      # http://localhost:3000
+pnpm dev      # http://127.0.0.1:3000, sur le PC seulement (-H 127.0.0.1 : pas d'accès depuis le réseau)
 pnpm build
 pnpm lint     # ESLint 10, flat config (eslint-config-next core-web-vitals + typescript)
 pnpm test     # Vitest 5, passage unique (vitest run)

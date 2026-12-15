@@ -3,6 +3,7 @@ import {
   REGLAGES_PAR_DEFAUT,
   ajouterMois,
   estARelancer,
+  estEnSommeil,
   prochaineRelance,
   validerReglages,
 } from "@/services/relances";
@@ -35,6 +36,32 @@ describe("règle : un prospect en sommeil (lot 6)", () => {
   test("l'étiquette « À relancer » réapparaît quand la date du rappel arrive", () => {
     expect(estARelancer(endormi, "2027-04-21", REGLAGES_PAR_DEFAUT)).toBe(false);
     expect(estARelancer(endormi, "2027-04-22", REGLAGES_PAR_DEFAUT)).toBe(true);
+  });
+});
+
+describe("règle : le nombre de relances baisse sous celles déjà faites (#18)", () => {
+  const reglages = { ...REGLAGES_PAR_DEFAUT, maxRelances: 2 };
+  const troisRelances = unProspect({
+    etape: "contacte",
+    dateEtape: "2027-01-01",
+    relancesFaites: 3,
+    derniereRelance: "2027-01-22",
+    enSommeil: false,
+    aCompleter: false,
+  });
+
+  test("un prospect qui a déjà fait autant de relances que le réglage est en sommeil", () => {
+    expect(estEnSommeil(troisRelances, reglages)).toBe(true);
+    expect(estEnSommeil(troisRelances, REGLAGES_PAR_DEFAUT)).toBe(false);
+  });
+
+  test("son rappel tombe quelques mois après sa dernière relance, plus de relance hebdomadaire", () => {
+    expect(prochaineRelance(troisRelances, reglages)).toBe("2027-04-22");
+  });
+
+  test("un gagné, un perdu ou un opposé n'est jamais mis en sommeil par le réglage", () => {
+    expect(estEnSommeil({ ...troisRelances, etape: "gagne" }, reglages)).toBe(false);
+    expect(estEnSommeil({ ...troisRelances, oppose: true }, reglages)).toBe(false);
   });
 });
 

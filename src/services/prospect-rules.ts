@@ -86,7 +86,7 @@ export function compterParEtape(prospects: ProspectTriable[]): Compteur[] {
   }));
 }
 
-function estEtape(code: string): code is EtapeCode {
+export function estEtape(code: string): code is EtapeCode {
   return Object.hasOwn(ETAPES, code);
 }
 

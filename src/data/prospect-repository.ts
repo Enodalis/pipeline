@@ -26,7 +26,17 @@ export type ProspectRecord = {
   /** Date de démarrage d'un prospect gagné, au format AAAA-MM-JJ. */
   dateDemarrage: string | null;
   enSommeil: boolean;
-} & ChampsFiche;
+} & ChampsFiche &
+  Verification;
+
+/** Le résultat de la dernière vérification auprès de la source publique (lot 3). */
+export type Verification = {
+  etatEntreprise: "active" | "fermee" | null;
+  /** Année du CA publié (le CA lui-même est dans ChampsFiche.ca). */
+  caAnnee: number | null;
+  /** Date de la dernière vérification, AAAA-MM-JJ ; null si jamais vérifiée. */
+  verifieLe: string | null;
+};
 
 /** Une nouvelle fiche : les champs de fiche, la date et la mise en sommeil sont facultatifs. */
 export type NouveauProspect = Pick<ProspectRecord, "nom" | "siren" | "etape" | "aCompleter" | "provenance"> &
@@ -39,6 +49,11 @@ export interface ProspectRepository {
   trouverParId(id: number): Promise<ProspectRecord | null>;
   /** Change l'étape et la date de démarrage. Rend la fiche à jour, ou null si l'identifiant est inconnu. */
   changerEtape(id: number, etape: string, dateDemarrage: string | null): Promise<ProspectRecord | null>;
+  /** Enregistre l'état, le CA et la date de vérification. Rend la fiche à jour, ou null si l'identifiant est inconnu. */
+  enregistrerVerification(
+    id: number,
+    verification: Pick<ProspectRecord, "ca"> & Verification,
+  ): Promise<ProspectRecord | null>;
   /** Toutes les fiches, la plus récente en tête. */
   lister(): Promise<ProspectRecord[]>;
 }
@@ -63,12 +78,22 @@ export function completerFiche(id: number, prospect: NouveauProspect): ProspectR
     segment: prospect.segment ?? null,
     dateDemarrage: prospect.dateDemarrage ?? null,
     enSommeil: prospect.enSommeil ?? false,
+    etatEntreprise: null,
+    caAnnee: null,
+    verifieLe: null,
   };
 }
 
 export function createInMemoryProspectRepository(): ProspectRepository {
   const fiches: ProspectRecord[] = [];
   let prochainId = 1;
+
+  function modifier(id: number, champs: Partial<Omit<ProspectRecord, "id">>): ProspectRecord | null {
+    const fiche = fiches.find((f) => f.id === id);
+    if (!fiche) return null;
+    Object.assign(fiche, champs);
+    return { ...fiche };
+  }
 
   return {
     async ajouter(prospect) {
@@ -88,11 +113,10 @@ export function createInMemoryProspectRepository(): ProspectRepository {
       return fiche ? { ...fiche } : null;
     },
     async changerEtape(id, etape, dateDemarrage) {
-      const fiche = fiches.find((f) => f.id === id);
-      if (!fiche) return null;
-      fiche.etape = etape;
-      fiche.dateDemarrage = dateDemarrage;
-      return { ...fiche };
+      return modifier(id, { etape, dateDemarrage });
+    },
+    async enregistrerVerification(id, verification) {
+      return modifier(id, verification);
     },
     async lister() {
       return fiches.map((f) => ({ ...f })).reverse();

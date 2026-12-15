@@ -2,20 +2,28 @@
 
 // Couche présentation : la fiche complète d'un prospect, dépliée dans la liste, et le changement d'étape.
 // L'action est reçue en prop (la Server Action en production, une action factice en test).
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ETAPES, type EtapeCode } from "@/services/prospect-rules";
-import type { Prospect, ResultatChangementEtape } from "@/services/prospect-service";
+import type { Prospect, ResultatChangementEtape, ResultatVerification } from "@/services/prospect-service";
 import { formaterDate, formaterEuros, formaterSiren } from "./format";
 
 export type EtatEtape = { statut: "initial" } | ResultatChangementEtape;
 export type ActionEtape = (etat: EtatEtape, donnees: FormData) => Promise<EtatEtape>;
+export type ActionVerification = (id: number) => Promise<ResultatVerification>;
 
 const ETAT_INITIAL: EtatEtape = { statut: "initial" };
+
+const ETATS_ENTREPRISE = { active: "Active", fermee: "Fermée" } as const;
+
+const MESSAGES_VERIFICATION: Partial<Record<ResultatVerification["statut"], string>> = {
+  indisponible: "État non vérifié : la source publique ne répond pas. Nouvel essai à la prochaine ouverture.",
+  inconnu: "Ce SIREN est introuvable au registre des entreprises.",
+};
 
 function champs(prospect: Prospect): [terme: string, valeur: string | null, chiffre: boolean][] {
   return [
@@ -24,15 +32,55 @@ function champs(prospect: Prospect): [terme: string, valeur: string | null, chif
     ["E-mail", prospect.email, false],
     ["Site", prospect.site, false],
     ["SIREN", prospect.siren && formaterSiren(prospect.siren), true],
+    ["État", prospect.etatEntreprise && ETATS_ENTREPRISE[prospect.etatEntreprise], false],
     ["Ville", prospect.ville, false],
     ["Taille", prospect.taille, false],
-    ["Chiffre d'affaires", prospect.ca === null ? null : formaterEuros(prospect.ca), true],
+    [
+      "Chiffre d'affaires",
+      prospect.ca === null
+        ? null
+        : `${formaterEuros(prospect.ca)}${prospect.caAnnee === null ? "" : ` (${prospect.caAnnee})`}`,
+      true,
+    ],
     ["Segment", prospect.segment, false],
     ["Trouvé dans", prospect.provenance, false],
   ];
 }
 
-export function ProspectCard({ prospect, action }: { prospect: Prospect; action: ActionEtape }) {
+export function ProspectCard({
+  prospect: prospectRecu,
+  action,
+  verifier,
+}: {
+  prospect: Prospect;
+  action: ActionEtape;
+  verifier?: ActionVerification;
+}) {
+  // À l'ouverture, une fiche avec SIREN jamais vérifiée est vérifiée auprès de la source publique.
+  const [verification, setVerification] = useState<ResultatVerification | null>(null);
+  const [verificationEnCours, demarrerVerification] = useTransition();
+  const lancee = useRef(false);
+  useEffect(() => {
+    if (!verifier || !prospectRecu.siren || prospectRecu.verifieLe || lancee.current) return;
+    lancee.current = true;
+    demarrerVerification(async () => {
+      const resultat = await verifier(prospectRecu.id);
+      setVerification(resultat);
+    });
+  }, [verifier, prospectRecu.id, prospectRecu.siren, prospectRecu.verifieLe]);
+
+  const prospect: Prospect =
+    verification?.statut === "verifie" && !prospectRecu.verifieLe
+      ? {
+          ...prospectRecu,
+          etatEntreprise: verification.prospect.etatEntreprise,
+          ca: verification.prospect.ca,
+          caAnnee: verification.prospect.caAnnee,
+          verifieLe: verification.prospect.verifieLe,
+        }
+      : prospectRecu;
+  const messageVerification = verification && MESSAGES_VERIFICATION[verification.statut];
+
   // L'identifiant voyage avec le formulaire sans champ caché : on l'ajoute aux données envoyées.
   const [etat, envoyer, enCours] = useActionState<EtatEtape, FormData>((precedent, donnees) => {
     donnees.set("id", String(prospect.id));
@@ -46,6 +94,17 @@ export function ProspectCard({ prospect, action }: { prospect: Prospect; action:
     <div className="grid gap-5 border-t bg-background px-4 py-4">
       {prospect.etape === "gagne" && prospect.dateDemarrage && (
         <p className="font-medium text-won">Démarrage le {formaterDate(prospect.dateDemarrage)}</p>
+      )}
+
+      {verificationEnCours && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Vérification auprès du registre des entreprises…
+        </p>
+      )}
+      {messageVerification && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {messageVerification}
+        </p>
       )}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">

@@ -11,10 +11,15 @@ Lis docs/INTENT.md avant tout travail
 CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
-État actuel : lots 1 et 2 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
-dépliée, changement d'étape, date de démarrage d'un gagné). Schéma de base en version 2 : migrations
-numérotées dans `src/data/sqlite-prospect-repository.ts`, on ajoute une migration, on ne modifie jamais une
-migration livrée.
+État actuel : lots 1 à 3 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
+dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la source publique).
+Schéma de base versionné : migrations numérotées dans `src/data/sqlite-prospect-repository.ts`, avec la table
+`COLONNES` (champ ↔ colonne) ; on ajoute une migration et ses colonnes, on ne modifie jamais une migration livrée.
+
+Source publique des entreprises : API Recherche d'entreprises (`recherche-entreprises.api.gouv.fr`, gratuite,
+sans clé), lue par `src/data/entreprise-source.ts` seulement. Les tests ne l'appellent jamais (fetch factice).
+Sa réponse porte aussi `opposition_diffusion_commerciale`. Les services reçoivent leurs dépendances (source,
+date du jour) de `container.ts` ; la date du jour vient de `src/lib/horloge.ts`, jamais d'un service.
 Découpage et avancement : `docs/lots.md` et les issues GitHub au label `lot`.
 
 ## Commandes
@@ -31,10 +36,12 @@ pnpm test -t "un dépôt neuf est vide"             # par nom de test
 ```
 
 Tests à part, dans `_test/`, qui reprend l'arborescence de `src/` : `src/services/prospect-service.ts` →
-`_test/services/prospect-service.test.ts`. Ils importent le code par l'alias `@/`. Vitest ne lance que
+`_test/services/prospect-service.test.ts` ; un fichier par thème garde le nom du module testé :
+`_test/services/prospect-service.verification.test.ts`. Les aides de test (fabriques de données fictives) vivent
+dans `_test/fixtures/`. Les tests importent le code par l'alias `@/`. Vitest ne lance que
 `_test/**/*.test.{ts,tsx}` : un test posé dans `src/` ne tournerait pas. Deux contrôles (doivent ne rien afficher) :
 `git ls-files "src/**/*.test.*"` (aucun test dans `src/`), et
-`for t in $(git ls-files "_test/**/*.test.*"); do s="src/${t#_test/}"; s="${s/.test./.}"; [ -f "$s" ] || echo "test orphelin : $t"; done`.
+`for t in $(git ls-files -co --exclude-standard "_test/**/*.test.*"); do s=$(echo "src/${t#_test/}" | sed -E 's/(\.[a-z0-9-]+)?\.test\.(tsx?)$/.\2/'); [ -f "$s" ] || echo "test orphelin : $t"; done`.
 Environnement `node` par défaut. Un test de composant passe en
 jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` sont résolus par l'option native
 `resolve.tsconfigPaths` de Vite 8 (pas de plugin `vite-tsconfig-paths`). jsdom 31 exige Node 24.15 ou plus.

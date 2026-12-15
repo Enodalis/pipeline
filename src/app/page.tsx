@@ -4,7 +4,7 @@ import { ProspectForm } from "@/components/prospect-form";
 import { ProspectList } from "@/components/prospect-list";
 import { StageCounters } from "@/components/stage-counters";
 import { getProspectService } from "@/services/container";
-import { ajouterProspect, changerEtapeProspect } from "./actions";
+import { ajouterProspect, changerEtapeProspect, verifierEntrepriseProspect } from "./actions";
 
 export default function Home() {
   return (
@@ -26,7 +26,7 @@ async function Tableau({ formulaire }: { formulaire: ReactNode }) {
     <>
       <StageCounters compteurs={compteurs} />
       {formulaire}
-      <ProspectList prospects={prospects} changerEtape={changerEtapeProspect} />
+      <ProspectList prospects={prospects} changerEtape={changerEtapeProspect} verifier={verifierEntrepriseProspect} />
     </>
   );
 }

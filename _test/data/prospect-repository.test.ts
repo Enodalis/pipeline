@@ -122,7 +122,55 @@ describe.each(implementations)("couche données : ProspectRepository %s", (_nom,
   test("changerEtape sur un identifiant inconnu rend null", async () => {
     expect(await creer().changerEtape(424242, "contacte", null)).toBeNull();
   });
+
+  // Lot 3 : vérification par la source publique.
+
+  test("une fiche neuve n'est pas encore vérifiée", async () => {
+    expect(await creer().ajouter(courtage)).toMatchObject({ etatEntreprise: null, caAnnee: null, verifieLe: null });
+  });
+
+  test("enregistrerVerification stocke l'état, le CA, son année et la date de vérification", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter(parSiren);
+    const verifiee = await repo.enregistrerVerification(fiche.id, {
+      etatEntreprise: "active",
+      ca: 1240000,
+      caAnnee: 2025,
+      verifieLe: "2026-12-15",
+    });
+    expect(verifiee).toEqual({ ...fiche, etatEntreprise: "active", ca: 1240000, caAnnee: 2025, verifieLe: "2026-12-15" });
+    expect(await repo.trouverParId(fiche.id)).toEqual(verifiee);
+  });
+
+  test("enregistrerVerification sur un identifiant inconnu rend null", async () => {
+    expect(
+      await creer().enregistrerVerification(424242, {
+        etatEntreprise: "fermee",
+        ca: null,
+        caAnnee: null,
+        verifieLe: "2026-12-15",
+      }),
+    ).toBeNull();
+  });
 });
+
+/** Les champs d'une fiche tels qu'une base migrée depuis le lot 1 doit les rendre (hors champs du lot 1). */
+const champsAjoutesParMigration = {
+  dirigeant: null,
+  telephone: null,
+  email: null,
+  site: null,
+  ville: null,
+  taille: null,
+  ca: null,
+  raison: null,
+  segment: null,
+  dateDemarrage: null,
+  enSommeil: false,
+  etatEntreprise: null,
+  caAnnee: null,
+  verifieLe: null,
+};
 
 const champsVides = {
   dirigeant: null,
@@ -212,9 +260,7 @@ describe("couche données : persistance SQLite", () => {
         etape: "a_contacter",
         aCompleter: true,
         provenance: "Saisie manuelle",
-        ...champsVides,
-        dateDemarrage: null,
-        enSommeil: false,
+        ...champsAjoutesParMigration,
       },
     ]);
     // Le filet de sécurité sur le SIREN survit à la migration.

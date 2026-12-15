@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ETAPES, groupeAffichage } from "@/services/prospect-rules";
 import type { Prospect } from "@/services/prospect-service";
-import { ProspectCard, type ActionEtape } from "./prospect-card";
+import { ProspectCard, type ActionEtape, type ActionVerification } from "./prospect-card";
 import { formaterSiren } from "./format";
 import { PASTILLE } from "./stage-style";
 
-export function ProspectList({ prospects, changerEtape }: { prospects: Prospect[]; changerEtape: ActionEtape }) {
+type Actions = { changerEtape: ActionEtape; verifier?: ActionVerification };
+
+export function ProspectList({ prospects, ...actions }: { prospects: Prospect[] } & Actions) {
   if (prospects.length === 0) {
     return (
       <p className="rounded-lg border border-dashed px-4 py-10 text-center text-muted-foreground">
@@ -24,13 +26,13 @@ export function ProspectList({ prospects, changerEtape }: { prospects: Prospect[
   return (
     <ul className="divide-y overflow-hidden rounded-lg border bg-card">
       {prospects.map((prospect) => (
-        <LigneProspect key={prospect.id} prospect={prospect} changerEtape={changerEtape} />
+        <LigneProspect key={prospect.id} prospect={prospect} {...actions} />
       ))}
     </ul>
   );
 }
 
-function LigneProspect({ prospect, changerEtape }: { prospect: Prospect; changerEtape: ActionEtape }) {
+function LigneProspect({ prospect, changerEtape, verifier }: { prospect: Prospect } & Actions) {
   const [ouverte, setOuverte] = useState(false);
   const idFiche = useId();
 
@@ -67,7 +69,7 @@ function LigneProspect({ prospect, changerEtape }: { prospect: Prospect; changer
       </Button>
       {ouverte && (
         <div id={idFiche}>
-          <ProspectCard prospect={prospect} action={changerEtape} />
+          <ProspectCard prospect={prospect} action={changerEtape} verifier={verifier} />
         </div>
       )}
     </li>

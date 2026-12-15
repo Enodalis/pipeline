@@ -42,6 +42,10 @@ const MIGRATIONS = [
    ALTER TABLE prospects ADD COLUMN segment TEXT;
    ALTER TABLE prospects ADD COLUMN date_demarrage TEXT;
    ALTER TABLE prospects ADD COLUMN en_sommeil INTEGER NOT NULL DEFAULT 0;`,
+  // 3 · lot 3 : la vérification auprès de la source publique (état, année du CA, date de vérification).
+  `ALTER TABLE prospects ADD COLUMN etat_entreprise TEXT;
+   ALTER TABLE prospects ADD COLUMN ca_annee INTEGER;
+   ALTER TABLE prospects ADD COLUMN verifie_le TEXT;`,
 ];
 
 function migrer(db: DatabaseSync) {
@@ -59,46 +63,56 @@ function migrer(db: DatabaseSync) {
   }
 }
 
-type Ligne = {
-  id: number;
-  nom: string | null;
-  siren: string | null;
-  etape: string;
-  a_completer: number;
-  provenance: string;
-  dirigeant: string | null;
-  telephone: string | null;
-  email: string | null;
-  site: string | null;
-  ville: string | null;
-  taille: string | null;
-  ca: number | null;
-  raison: string | null;
-  segment: string | null;
-  date_demarrage: string | null;
-  en_sommeil: number;
-};
+type Champ = keyof Omit<ProspectRecord, "id">;
+
+/** Chaque champ d'une fiche et sa colonne. Une migration qui ajoute une colonne l'ajoute aussi ici. */
+const COLONNES = {
+  nom: "nom",
+  siren: "siren",
+  etape: "etape",
+  aCompleter: "a_completer",
+  provenance: "provenance",
+  dirigeant: "dirigeant",
+  telephone: "telephone",
+  email: "email",
+  site: "site",
+  ville: "ville",
+  taille: "taille",
+  ca: "ca",
+  raison: "raison",
+  segment: "segment",
+  dateDemarrage: "date_demarrage",
+  enSommeil: "en_sommeil",
+  etatEntreprise: "etat_entreprise",
+  caAnnee: "ca_annee",
+  verifieLe: "verifie_le",
+} as const satisfies Record<Champ, string>;
+
+/** Les champs booléens, stockés 0 ou 1. */
+const BOOLEENS = new Set<Champ>(["aCompleter", "enSommeil"]);
+
+const CHAMPS = Object.keys(COLONNES) as Champ[];
+
+type Valeur = string | number | null;
+type Ligne = Record<string, Valeur>;
 
 function versFiche(ligne: Ligne): ProspectRecord {
-  return {
-    id: ligne.id,
-    nom: ligne.nom,
-    siren: ligne.siren,
-    etape: ligne.etape,
-    aCompleter: ligne.a_completer === 1,
-    provenance: ligne.provenance,
-    dirigeant: ligne.dirigeant,
-    telephone: ligne.telephone,
-    email: ligne.email,
-    site: ligne.site,
-    ville: ligne.ville,
-    taille: ligne.taille,
-    ca: ligne.ca,
-    raison: ligne.raison,
-    segment: ligne.segment,
-    dateDemarrage: ligne.date_demarrage,
-    enSommeil: ligne.en_sommeil === 1,
-  };
+  const fiche: Record<string, unknown> = { id: ligne.id };
+  for (const champ of CHAMPS) {
+    const valeur = ligne[COLONNES[champ]];
+    fiche[champ] = BOOLEENS.has(champ) ? valeur === 1 : valeur;
+  }
+  return fiche as ProspectRecord;
+}
+
+/** Les paramètres nommés d'une requête : une entrée par colonne, les booléens en 0 ou 1. */
+function versParametres(champs: Partial<Omit<ProspectRecord, "id">>): Record<string, Valeur> {
+  const parametres: Record<string, Valeur> = {};
+  for (const [champ, valeur] of Object.entries(champs) as [Champ, unknown][]) {
+    if (!(champ in COLONNES) || valeur === undefined) continue;
+    parametres[COLONNES[champ]] = BOOLEENS.has(champ) ? (valeur ? 1 : 0) : (valeur as Valeur);
+  }
+  return parametres;
 }
 
 export function createSqliteProspectRepository(chemin: string): SqliteProspectRepository {
@@ -106,29 +120,31 @@ export function createSqliteProspectRepository(chemin: string): SqliteProspectRe
   const db = new DatabaseSync(chemin);
   migrer(db);
 
+  const colonnes = CHAMPS.map((champ) => COLONNES[champ]);
   const inserer = db.prepare(
-    `INSERT INTO prospects (nom, siren, etape, a_completer, provenance, dirigeant, telephone, email, site,
-                            ville, taille, ca, raison, segment, date_demarrage, en_sommeil)
-     VALUES (:nom, :siren, :etape, :aCompleter, :provenance, :dirigeant, :telephone, :email, :site,
-             :ville, :taille, :ca, :raison, :segment, :dateDemarrage, :enSommeil)
-     RETURNING *`,
+    `INSERT INTO prospects (${colonnes.join(", ")}) VALUES (${colonnes.map((c) => `:${c}`).join(", ")}) RETURNING *`,
   );
   const parSiren = db.prepare("SELECT * FROM prospects WHERE siren = ?");
   const parId = db.prepare("SELECT * FROM prospects WHERE id = ?");
-  const majEtape = db.prepare(
-    "UPDATE prospects SET etape = :etape, date_demarrage = :dateDemarrage WHERE id = :id RETURNING *",
-  );
   const toutes = db.prepare("SELECT * FROM prospects ORDER BY id DESC");
+
+  /** Modifie les champs donnés d'une fiche ; null si l'identifiant est inconnu. */
+  function modifier(id: number, champs: Partial<Omit<ProspectRecord, "id">>): ProspectRecord | null {
+    const parametres = versParametres(champs);
+    const affectations = Object.keys(parametres).map((colonne) => `${colonne} = :${colonne}`);
+    if (affectations.length === 0) {
+      const ligne = parId.get(id) as Ligne | undefined;
+      return ligne ? versFiche(ligne) : null;
+    }
+    const ligne = db
+      .prepare(`UPDATE prospects SET ${affectations.join(", ")} WHERE id = :id RETURNING *`)
+      .get({ ...parametres, id }) as Ligne | undefined;
+    return ligne ? versFiche(ligne) : null;
+  }
 
   return {
     async ajouter(prospect: NouveauProspect) {
-      const { id: _id, ...fiche } = completerFiche(0, prospect);
-      void _id;
-      const ligne = inserer.get({
-        ...fiche,
-        aCompleter: fiche.aCompleter ? 1 : 0,
-        enSommeil: fiche.enSommeil ? 1 : 0,
-      }) as Ligne;
+      const ligne = inserer.get(versParametres(completerFiche(0, prospect))) as Ligne;
       return versFiche(ligne);
     },
     async trouverParSiren(siren) {
@@ -140,8 +156,10 @@ export function createSqliteProspectRepository(chemin: string): SqliteProspectRe
       return ligne ? versFiche(ligne) : null;
     },
     async changerEtape(id, etape, dateDemarrage) {
-      const ligne = majEtape.get({ id, etape, dateDemarrage }) as Ligne | undefined;
-      return ligne ? versFiche(ligne) : null;
+      return modifier(id, { etape, dateDemarrage });
+    },
+    async enregistrerVerification(id, verification) {
+      return modifier(id, verification);
     },
     async lister() {
       return (toutes.all() as Ligne[]).map(versFiche);

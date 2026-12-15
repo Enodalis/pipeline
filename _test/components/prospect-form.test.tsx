@@ -56,6 +56,20 @@ describe("couche présentation : ProspectForm", () => {
     expect(champ.value).toBe("12345678");
   });
 
+  test("affiche l'erreur de nom sous le champ, marqué invalide et relié au message (#24)", async () => {
+    const message = "Le nom compte au plus 200 caractères.";
+    const action = async (): Promise<EtatFormulaire> => ({
+      statut: "invalide",
+      erreurs: { nom: message },
+      saisie: { nom: "Courtage Exemple", siren: "" },
+    });
+    ouvrirEtEnvoyer(action, { nom: "Courtage Exemple" });
+    const erreur = await screen.findByText(message);
+    const champ = screen.getByLabelText("Nom de l'entreprise");
+    expect(champ.getAttribute("aria-invalid")).toBe("true");
+    expect(champ.getAttribute("aria-describedby")).toBe(erreur.id);
+  });
+
   test("signale la fiche existante quand le SIREN est déjà enregistré", async () => {
     const action = async (): Promise<EtatFormulaire> => ({
       statut: "doublon",

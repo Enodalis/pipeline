@@ -16,7 +16,7 @@ export type EtapeCode = keyof typeof ETAPES;
 export const PROVENANCE_SAISIE_MANUELLE = "Saisie manuelle";
 
 export type SaisieAjout = { nom?: string | null; siren?: string | null };
-export type ErreursAjout = { general?: string; siren?: string };
+export type ErreursAjout = { general?: string; nom?: string; siren?: string };
 export type ResultatValidation =
   | { ok: true; valeurs: { nom: string | null; siren: string | null } }
   | { ok: false; erreurs: ErreursAjout };
@@ -117,6 +117,16 @@ export function validerChangementEtape(saisie: SaisieChangementEtape): ResultatV
   return { ok: true, valeurs: { etape: "gagne", dateDemarrage: date } };
 }
 
+/** Longueur maximale d'un nom d'entreprise, espaces autour retirés : borne ce qu'une saisie peut écrire (#24). */
+export const NOM_MAX = 200;
+
+const NOM_TROP_LONG = `Le nom compte au plus ${NOM_MAX} caractères.`;
+
+/** Un identifiant de fiche est un entier strictement positif ; toute autre valeur ne désigne aucune fiche (#26). */
+export function estIdentifiant(valeur: unknown): valeur is number {
+  return Number.isInteger(valeur) && (valeur as number) > 0;
+}
+
 /** Une saisie manuelle est valable avec un nom, un SIREN de 9 chiffres, ou les deux. */
 export function validerAjout(saisie: SaisieAjout): ResultatValidation {
   const nom = saisie.nom?.trim() || null;
@@ -124,6 +134,9 @@ export function validerAjout(saisie: SaisieAjout): ResultatValidation {
 
   if (nom === null && siren === null) {
     return { ok: false, erreurs: { general: "Indique un nom ou un SIREN." } };
+  }
+  if (nom !== null && nom.length > NOM_MAX) {
+    return { ok: false, erreurs: { nom: NOM_TROP_LONG } };
   }
   if (siren !== null && !/^\d{9}$/.test(siren)) {
     return { ok: false, erreurs: { siren: "Le SIREN compte 9 chiffres." } };
@@ -188,6 +201,7 @@ export function validerSaisieAgent(
 
   const erreurs: ErreursAgent = {};
   if (!nom) erreurs.nom = "Le nom est obligatoire.";
+  else if (nom.length > NOM_MAX) erreurs.nom = NOM_TROP_LONG;
   if (!siren || !/^\d{9}$/.test(siren)) erreurs.siren = "Le SIREN compte 9 chiffres.";
   if (provenanceRequise && !provenance) erreurs.provenance = "Indique où le prospect a été trouvé.";
   if (Object.keys(erreurs).length > 0) return { ok: false, erreurs };

@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 import {
   ETAPES,
+  NOM_MAX,
   compterParEtape,
+  estIdentifiant,
   filtrerParGroupe,
   normaliserSiren,
   totalProspects,
   trierPourAffichage,
   validerAjout,
   validerChangementEtape,
+  validerSaisieAgent,
 } from "@/services/prospect-rules";
 import { unProspect } from "../fixtures/prospect";
 
@@ -216,5 +219,41 @@ describe("règle : étapes", () => {
   test("« À contacter » est la première étape", () => {
     expect(Object.keys(ETAPES)[0]).toBe("a_contacter");
     expect(ETAPES.a_contacter).toBe("À contacter");
+  });
+});
+
+describe("règle : estIdentifiant (#26)", () => {
+  test("un identifiant est un entier strictement positif", () => {
+    expect(estIdentifiant(1)).toBe(true);
+    expect(estIdentifiant(42)).toBe(true);
+  });
+
+  test("zéro, un négatif, un décimal, NaN, une chaîne ou rien ne sont pas des identifiants", () => {
+    for (const valeur of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "3", null, undefined, {}]) {
+      expect(estIdentifiant(valeur)).toBe(false);
+    }
+  });
+});
+
+describe("règle : longueur du nom (#24)", () => {
+  const trop = "N".repeat(NOM_MAX + 1);
+  const limite = "N".repeat(NOM_MAX);
+
+  test("la saisie à l'écran refuse un nom trop long et accepte un nom à la limite", () => {
+    expect(validerAjout({ nom: trop })).toEqual({
+      ok: false,
+      erreurs: { nom: `Le nom compte au plus ${NOM_MAX} caractères.` },
+    });
+    expect(validerAjout({ nom: limite })).toEqual({ ok: true, valeurs: { nom: limite, siren: null } });
+  });
+
+  test("la longueur se compte après avoir retiré les espaces autour", () => {
+    expect(validerAjout({ nom: `  ${limite}  ` })).toMatchObject({ ok: true, valeurs: { nom: limite } });
+  });
+
+  test("la saisie de l'agent refuse aussi un nom trop long", () => {
+    expect(
+      validerSaisieAgent({ nom: trop, siren: "123456789", provenance: "Annuaire fictif" }, { provenanceRequise: true }),
+    ).toEqual({ ok: false, erreurs: { nom: `Le nom compte au plus ${NOM_MAX} caractères.` } });
   });
 });

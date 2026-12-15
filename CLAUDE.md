@@ -10,7 +10,8 @@ Lis docs/INTENT.md avant tout travail
 
 CRM de prospection mono-utilisateur pour Enodalis, sur le PC (SQLite) et en production sur Turso, avant un
 déploiement sur Vercel. **`docs/INTENT.md` fait foi** : périmètre, étapes du pipeline, règles de relance,
-critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
+critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité. Avant tout déploiement sur Vercel
+(sans authentification, par décision d'INTENT.md) : la checklist `docs/deploiement.md`.
 
 État actuel : les 6 lots de `docs/lots.md` sont livrés (ajout manuel par nom ou SIREN ; compteurs par étape,
 liste triée, fiche dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la

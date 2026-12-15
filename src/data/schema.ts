@@ -96,7 +96,8 @@ export function versFiche(ligne: Ligne): ProspectRecord {
 export function versParametres(champs: Partial<Omit<ProspectRecord, "id">>): Record<string, Valeur> {
   const parametres: Record<string, Valeur> = {};
   for (const [champ, valeur] of Object.entries(champs) as [Champ, unknown][]) {
-    if (!(champ in COLONNES) || valeur === undefined) continue;
+    // Object.hasOwn et non `in` : une clé héritée du prototype (toString…) n'est pas une colonne.
+    if (!Object.hasOwn(COLONNES, champ) || valeur === undefined) continue;
     parametres[COLONNES[champ]] = BOOLEENS.has(champ) ? (valeur ? 1 : 0) : (valeur as Valeur);
   }
   return parametres;

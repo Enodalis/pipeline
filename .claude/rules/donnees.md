@@ -26,7 +26,7 @@ Accès à la base (`src/data/`).
 
 1. `pnpm test` passe, y compris les tests de dépôt.
 2. Aucun driver ni ORM importé hors de `src/data/` (doit ne rien renvoyer) :
-   `rg -n "from \"(better-sqlite3|node:sqlite|bun:sqlite|sqlite3?|drizzle-orm[^\"]*|@prisma/client|kysely|pg|mysql2)\"" src -g "!src/data/**"`
+   `rg -n "from \"(better-sqlite3|node:sqlite|bun:sqlite|sqlite3?|@libsql/client[^\"]*|libsql|drizzle-orm[^\"]*|@prisma/client|kysely|pg|mysql2)\"" src -g "!src/data/**"`
 3. Aucun chemin de fichier de base hors de `src/data/` (doit ne rien renvoyer) :
    `rg -n "\.(db|sqlite3?)\b" src -g "!src/data/**"`
 4. La couche données n'importe pas les couches au-dessus (doit ne rien renvoyer) :

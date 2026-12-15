@@ -1,5 +1,6 @@
 // Couche données : contrat du dépôt de prospects, et sa version en mémoire pour les tests.
-// La vraie base est dans sqlite-prospect-repository.ts ; les services ne connaissent que l'interface.
+// Les vraies bases sont dans sqlite-prospect-repository.ts (PC) et turso-prospect-repository.ts (production),
+// choisies par base.ts ; les services ne connaissent que l'interface.
 
 /** Champs de la fiche complète, vides tant que l'agent ne les a pas remplis. */
 export type ChampsFiche = {

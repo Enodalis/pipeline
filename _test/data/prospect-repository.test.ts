@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import {
   createInMemoryProspectRepository,
@@ -12,6 +13,8 @@ import {
   createDefaultProspectRepository,
   createSqliteProspectRepository,
 } from "@/data/sqlite-prospect-repository";
+import { createTursoBase } from "@/data/turso-prospect-repository";
+import { sansVerrouSurErreur, supprimerDossier } from "../fixtures/dossier-temporaire";
 
 // Données inventées : le dépôt est public, aucune donnée réelle de prospect.
 const courtage: NouveauProspect = {
@@ -38,15 +41,24 @@ function sqliteTemporaire(chemin = join(dossierTemporaire(), "pipeline.db")) {
   return repo;
 }
 
-afterEach(() => {
+/** Un dépôt libSQL (le client de Turso) sur un fichier temporaire, migré à l'ouverture : aucun appel réseau. */
+function libsqlTemporaire() {
+  const url = pathToFileURL(join(dossierTemporaire(), "pipeline.db")).href;
+  const base = createTursoBase({ url }, { migrer: true });
+  aFermer.push(base);
+  return sansVerrouSurErreur(base.prospects);
+}
+
+afterEach(async () => {
   for (const repo of aFermer.splice(0)) repo.fermer();
-  for (const dossier of dossiers.splice(0)) rmSync(dossier, { recursive: true, force: true });
+  for (const dossier of dossiers.splice(0)) await supprimerDossier(dossier);
   delete process.env.PIPELINE_DB_PATH;
 });
 
 const implementations: [string, () => ProspectRepository][] = [
   ["en mémoire", () => createInMemoryProspectRepository()],
   ["SQLite", () => sqliteTemporaire()],
+  ["libSQL (Turso)", () => libsqlTemporaire()],
 ];
 
 describe.each(implementations)("couche données : ProspectRepository %s", (_nom, creer) => {

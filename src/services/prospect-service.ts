@@ -1,6 +1,7 @@
 // Couche service : ajout et lecture des prospects. Le dépôt est injecté ; seul son type est importé.
 import type { SourceEntreprises } from "@/data/entreprise-source";
 import type { ProspectRecord, ProspectRepository } from "@/data/prospect-repository";
+import { REGLAGES_PAR_DEFAUT, estARelancer, prochaineRelance } from "./relances";
 import {
   PROVENANCE_SAISIE_MANUELLE,
   REDUCTION_OPPOSE,
@@ -19,7 +20,20 @@ import {
   type SaisieChangementEtape,
 } from "./prospect-rules";
 
-export type Prospect = Omit<ProspectRecord, "etape"> & { etape: EtapeCode };
+export type Prospect = Omit<ProspectRecord, "etape"> & {
+  etape: EtapeCode;
+  /** Date de la prochaine relance, calculée ; null si aucune relance n'est prévue (lot 5). */
+  prochaineRelance: string | null;
+  /** Vrai dès que la date de relance est atteinte : l'étiquette « À relancer ». */
+  aRelancer: boolean;
+  /** Le nombre de relances sans réponse avant la mise en sommeil (réglage). */
+  relancesMax: number;
+};
+
+export type ResultatRelance =
+  | { statut: "relance"; prospect: Prospect }
+  | { statut: "impossible"; raison: string }
+  | { statut: "introuvable" };
 
 export type ResultatAjout =
   | { statut: "cree"; prospect: Prospect }
@@ -78,19 +92,35 @@ export type ProspectService = {
   listerACompleter(): Promise<Prospect[]>;
   /** L'agent complète une fiche « à compléter » ; si son SIREN est déjà enregistré, il ne reste qu'une fiche. */
   completer(id: number, saisie: SaisieAgent): Promise<ResultatCompletion>;
+  /** « Relancé » : compte la relance et calcule la prochaine date (lot 5). */
+  relance(id: number): Promise<ResultatRelance>;
+  /** Les prospects dont la date de relance est atteinte. */
+  listerARelancer(): Promise<Prospect[]>;
 };
 
-function versProspect(fiche: ProspectRecord): Prospect {
-  return { ...fiche, etape: fiche.etape as EtapeCode };
-}
 
 export function createProspectService(repo: ProspectRepository, dependances: DependancesService = {}): ProspectService {
   const { source } = dependances;
+  const reglages = REGLAGES_PAR_DEFAUT;
+  /** La date du jour si elle est fournie ; sans elle, pas de calcul de relance. */
+  const jour = (): string | null => dependances.aujourdhui?.() ?? null;
   const aujourdhui =
     dependances.aujourdhui ??
     (() => {
       throw new Error("La date du jour n'est pas fournie au service (voir container.ts).");
     });
+
+  /** Une fiche vue par l'écran et l'agent : avec sa prochaine relance et l'étiquette « À relancer ». */
+  function versProspect(fiche: ProspectRecord): Prospect {
+    const today = jour();
+    return {
+      ...fiche,
+      etape: fiche.etape as EtapeCode,
+      prochaineRelance: prochaineRelance(fiche, reglages),
+      aRelancer: today !== null && estARelancer(fiche, today, reglages),
+      relancesMax: reglages.maxRelances,
+    };
+  }
 
   /** Interroge la source par le SIREN de la fiche. Une source qui ne répond pas ne casse rien. */
   async function verifier(fiche: ProspectRecord, sourceActive: SourceEntreprises): Promise<ResultatVerification> {
@@ -119,6 +149,23 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
   }
 
   return {
+    async relance(id) {
+      const fiche = await repo.trouverParId(id);
+      if (!fiche) return { statut: "introuvable" };
+      if (prochaineRelance(fiche, reglages) === null) {
+        return { statut: "impossible", raison: "Ce prospect n'a pas de relance prévue." };
+      }
+      const relancee = await repo.mettreAJour(id, {
+        relancesFaites: fiche.relancesFaites + 1,
+        derniereRelance: aujourdhui(),
+      });
+      return { statut: "relance", prospect: versProspect(relancee!) };
+    },
+
+    async listerARelancer() {
+      return (await repo.lister()).map(versProspect).filter((p) => p.aRelancer);
+    },
+
     async ajouterDepuisAgent(saisie) {
       const validation = validerSaisieAgent(saisie, { provenanceRequise: true });
       if (!validation.ok) return { statut: "invalide", erreurs: validation.erreurs };
@@ -129,7 +176,14 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         // Un opposé déjà enregistré est réduit ; sinon on garde seulement son nom et son SIREN.
         const fiche = existant
           ? await repo.mettreAJour(existant.id, REDUCTION_OPPOSE)
-          : await repo.ajouter({ nom, siren, etape: "a_contacter", aCompleter: false, provenance: provenance!, oppose: true });
+          : await repo.ajouter({
+              nom,
+              siren,
+              etape: "a_contacter",
+              aCompleter: false,
+              provenance: provenance!,
+              oppose: true,
+            });
         return { statut: "oppose", prospect: versProspect(fiche!) };
       }
       if (existant) return { statut: "doublon", existant: versProspect(existant) };
@@ -138,6 +192,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         nom,
         siren,
         etape: "a_contacter",
+        dateEtape: jour(),
         aCompleter: false,
         provenance: provenance!,
         ...contact,
@@ -207,6 +262,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         nom,
         siren,
         etape: "a_contacter",
+        dateEtape: jour(),
         aCompleter: true,
         provenance: PROVENANCE_SAISIE_MANUELLE,
       });
@@ -233,7 +289,8 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         return { statut: "invalide", erreurs: validation.erreurs };
       }
       const { etape, dateDemarrage } = validation.valeurs;
-      const fiche = await repo.changerEtape(id, etape, dateDemarrage);
+      // Entrer dans une étape remet le point de départ des relances à aujourd'hui.
+      const fiche = await repo.mettreAJour(id, { etape, dateDemarrage, dateEtape: jour() });
       return fiche ? { statut: "change", prospect: versProspect(fiche) } : { statut: "introuvable" };
     },
   };

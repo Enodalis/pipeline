@@ -28,6 +28,12 @@ export function unProspect(remplacements: Partial<Prospect> = {}): Prospect {
     caAnnee: null,
     verifieLe: null,
     oppose: false,
+    dateEtape: null,
+    relancesFaites: 0,
+    derniereRelance: null,
+    prochaineRelance: null,
+    aRelancer: false,
+    relancesMax: 4,
     ...remplacements,
   };
 }

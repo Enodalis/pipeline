@@ -28,6 +28,11 @@ export type ProspectRecord = {
   enSommeil: boolean;
   /** Opposé à la prospection commerciale : réduit à son nom et son SIREN, jamais contacté (lot 4). */
   oppose: boolean;
+  /** Date d'entrée dans l'étape actuelle, AAAA-MM-JJ : point de départ des relances (lot 5). */
+  dateEtape: string | null;
+  /** Relances faites depuis l'entrée dans l'étape. */
+  relancesFaites: number;
+  derniereRelance: string | null;
 } & ChampsFiche &
   Verification;
 
@@ -42,7 +47,7 @@ export type Verification = {
 
 /** Une nouvelle fiche : les champs de fiche, la date et la mise en sommeil sont facultatifs. */
 export type NouveauProspect = Pick<ProspectRecord, "nom" | "siren" | "etape" | "aCompleter" | "provenance"> &
-  Partial<ChampsFiche & Pick<ProspectRecord, "dateDemarrage" | "enSommeil" | "oppose">>;
+  Partial<ChampsFiche & Pick<ProspectRecord, "dateDemarrage" | "enSommeil" | "oppose" | "dateEtape">>;
 
 /** Les champs modifiables d'une fiche. */
 export type ModificationProspect = Partial<Omit<ProspectRecord, "id">>;
@@ -91,6 +96,9 @@ export function completerFiche(id: number, prospect: NouveauProspect): ProspectR
     caAnnee: null,
     verifieLe: null,
     oppose: prospect.oppose ?? false,
+    dateEtape: prospect.dateEtape ?? null,
+    relancesFaites: 0,
+    derniereRelance: null,
   };
 }
 

@@ -177,6 +177,21 @@ describe.each(implementations)("couche données : ProspectRepository %s", (_nom,
     await expect(repo.mettreAJour(autre.id, { siren: "123456789" })).rejects.toThrow();
   });
 
+  // Lot 5 : relances.
+
+  test("une fiche neuve n'a ni date d'entrée dans l'étape fournie, ni relance faite", async () => {
+    expect(await creer().ajouter(courtage)).toMatchObject({ dateEtape: null, relancesFaites: 0, derniereRelance: null });
+  });
+
+  test("la date d'entrée dans l'étape, le nombre de relances et la dernière relance sont enregistrés", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter({ ...courtage, dateEtape: "2027-01-01" });
+    expect(fiche).toMatchObject({ dateEtape: "2027-01-01" });
+    const relancee = await repo.mettreAJour(fiche.id, { relancesFaites: 2, derniereRelance: "2027-01-15" });
+    expect(await repo.trouverParId(fiche.id)).toEqual(relancee);
+    expect(relancee).toMatchObject({ relancesFaites: 2, derniereRelance: "2027-01-15" });
+  });
+
   test("supprimer retire la fiche ; supprimer un identifiant inconnu rend faux", async () => {
     const repo = creer();
     const fiche = await repo.ajouter(courtage);
@@ -203,6 +218,9 @@ const champsAjoutesParMigration = {
   caAnnee: null,
   verifieLe: null,
   oppose: false,
+  dateEtape: null,
+  relancesFaites: 0,
+  derniereRelance: null,
 };
 
 const champsVides = {

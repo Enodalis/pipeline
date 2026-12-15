@@ -5,7 +5,13 @@ import { refresh } from "next/cache";
 import type { EtatEtape } from "@/components/prospect-card";
 import type { EtatFormulaire } from "@/components/prospect-form";
 import { getProspectService } from "@/services/container";
-import type { ResultatVerification } from "@/services/prospect-service";
+import type { ResultatRelance, ResultatVerification } from "@/services/prospect-service";
+
+export async function relancerProspect(id: number): Promise<ResultatRelance> {
+  const resultat = await getProspectService().relance(id);
+  if (resultat.statut === "relance") refresh();
+  return resultat;
+}
 
 export async function verifierEntrepriseProspect(id: number): Promise<ResultatVerification> {
   const resultat = await getProspectService().verifierEntreprise(id);

@@ -5,11 +5,13 @@ import type { ProspectService, SaisieAgent } from "@/services/prospect-service";
 export type Reponse = { code: number; sortie: string };
 
 const AIDE = {
-  ajouter: "pnpm pipeline ajouter '<prospect JSON>'  : nom, siren, provenance obligatoires ; oppose: true pour un opposé",
-  "a-completer": "pnpm pipeline a-completer              : les fiches saisies à la main, à compléter",
-  completer: "pnpm pipeline completer <id> '<JSON>'   : complète une fiche (nom et siren obligatoires)",
-  lister: "pnpm pipeline lister                   : tous les prospects",
-  aide: "pnpm pipeline aide                     : cette aide",
+  ajouter: "pnpm --silent crm ajouter '<prospect JSON>'  : nom, siren, provenance obligatoires ; oppose: true pour un opposé",
+  "a-completer": "pnpm --silent crm a-completer              : les fiches saisies à la main, à compléter",
+  completer: "pnpm --silent crm completer <id> '<JSON>'   : complète une fiche (nom et siren obligatoires)",
+  "a-relancer": "pnpm --silent crm a-relancer           : les prospects dont la date de relance est atteinte",
+  relance: "pnpm --silent crm relance <id>          : enregistre une relance faite, calcule la suivante",
+  lister: "pnpm --silent crm lister               : tous les prospects",
+  aide: "pnpm --silent crm aide                     : cette aide",
 };
 
 function repondre(contenu: unknown, code = 0): Reponse {
@@ -29,9 +31,9 @@ function lireProspect(json: string | undefined): SaisieAgent | null {
   }
 }
 
-/** Un résultat « invalide » ou « introuvable » sort avec le code 1 ; les autres, avec le code 0. */
+/** Un résultat « invalide », « introuvable » ou « impossible » sort avec le code 1 ; les autres, avec le code 0. */
 function selonStatut(resultat: { statut: string }): Reponse {
-  return repondre(resultat, resultat.statut === "invalide" || resultat.statut === "introuvable" ? 1 : 0);
+  return repondre(resultat, ["invalide", "introuvable", "impossible"].includes(resultat.statut) ? 1 : 0);
 }
 
 export async function executer(args: string[], prospects: ProspectService): Promise<Reponse> {
@@ -50,6 +52,13 @@ export async function executer(args: string[], prospects: ProspectService): Prom
       const saisie = lireProspect(reste[1]);
       if (!saisie) return erreur("Le prospect doit être un objet JSON.");
       return selonStatut(await prospects.completer(id, saisie));
+    }
+    case "a-relancer":
+      return repondre(await prospects.listerARelancer());
+    case "relance": {
+      const id = Number(reste[0]);
+      if (!Number.isInteger(id) || id <= 0) return erreur("Donne l'identifiant du prospect relancé.");
+      return selonStatut(await prospects.relance(id));
     }
     case "lister":
       return repondre(await prospects.lister());

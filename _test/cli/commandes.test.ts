@@ -48,6 +48,21 @@ describe("CLI de l'agent : executer (lot 4)", () => {
     expect(JSON.parse((await executer(["a-completer"], service)).sortie)).toEqual([]);
   });
 
+  test("a-relancer liste les prospects à relancer, et relance enregistre une relance faite (lot 5)", async () => {
+    const horloge = { jour: "2027-01-01" };
+    const service = createProspectService(createInMemoryProspectRepository(), { aujourdhui: () => horloge.jour });
+    const ajout = JSON.parse((await executer(["ajouter", trouve], service)).sortie);
+    horloge.jour = "2027-01-08";
+
+    const aRelancer = JSON.parse((await executer(["a-relancer"], service)).sortie);
+    expect(aRelancer).toEqual([expect.objectContaining({ id: ajout.prospect.id, aRelancer: true })]);
+
+    const { code, sortie } = await executer(["relance", String(ajout.prospect.id)], service);
+    expect(code).toBe(0);
+    expect(JSON.parse(sortie)).toMatchObject({ statut: "relance", prospect: { relancesFaites: 1, aRelancer: false } });
+    expect(JSON.parse((await executer(["a-relancer"], service)).sortie)).toEqual([]);
+  });
+
   test("lister rend tous les prospects", async () => {
     const service = prospects();
     await executer(["ajouter", trouve], service);

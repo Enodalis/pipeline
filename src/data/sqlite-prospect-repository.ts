@@ -48,6 +48,10 @@ const MIGRATIONS = [
    ALTER TABLE prospects ADD COLUMN verifie_le TEXT;`,
   // 4 · lot 4 : la marque « opposé » à la prospection commerciale.
   `ALTER TABLE prospects ADD COLUMN oppose INTEGER NOT NULL DEFAULT 0;`,
+  // 5 · lot 5 : les relances (entrée dans l'étape, relances faites, dernière relance).
+  `ALTER TABLE prospects ADD COLUMN date_etape TEXT;
+   ALTER TABLE prospects ADD COLUMN relances_faites INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE prospects ADD COLUMN derniere_relance TEXT;`,
 ];
 
 function migrer(db: DatabaseSync) {
@@ -89,6 +93,9 @@ const COLONNES = {
   caAnnee: "ca_annee",
   verifieLe: "verifie_le",
   oppose: "oppose",
+  dateEtape: "date_etape",
+  relancesFaites: "relances_faites",
+  derniereRelance: "derniere_relance",
 } as const satisfies Record<Champ, string>;
 
 /** Les champs booléens, stockés 0 ou 1. */

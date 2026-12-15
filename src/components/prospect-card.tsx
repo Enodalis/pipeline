@@ -9,12 +9,18 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ETAPES, type EtapeCode } from "@/services/prospect-rules";
-import type { Prospect, ResultatChangementEtape, ResultatVerification } from "@/services/prospect-service";
+import type {
+  Prospect,
+  ResultatChangementEtape,
+  ResultatRelance,
+  ResultatVerification,
+} from "@/services/prospect-service";
 import { formaterDate, formaterEuros, formaterSiren } from "./format";
 
 export type EtatEtape = { statut: "initial" } | ResultatChangementEtape;
 export type ActionEtape = (etat: EtatEtape, donnees: FormData) => Promise<EtatEtape>;
 export type ActionVerification = (id: number) => Promise<ResultatVerification>;
+export type ActionRelance = (id: number) => Promise<ResultatRelance>;
 
 const ETAT_INITIAL: EtatEtape = { statut: "initial" };
 
@@ -51,10 +57,12 @@ export function ProspectCard({
   prospect: prospectRecu,
   action,
   verifier,
+  relancer,
 }: {
   prospect: Prospect;
   action: ActionEtape;
   verifier?: ActionVerification;
+  relancer?: ActionRelance;
 }) {
   // À l'ouverture, une fiche avec SIREN jamais vérifiée est vérifiée auprès de la source publique.
   const [verification, setVerification] = useState<ResultatVerification | null>(null);
@@ -89,6 +97,8 @@ export function ProspectCard({
   const [etape, setEtape] = useState<EtapeCode>(prospect.etape);
   const id = useId();
   const erreurs = etat.statut === "invalide" ? etat.erreurs : {};
+  const [relance, setRelance] = useState<ResultatRelance | null>(null);
+  const [relanceEnCours, demarrerRelance] = useTransition();
 
   // Un opposé n'a que son nom et son SIREN : rien à contacter, rien à faire avancer (lot 4).
   if (prospect.oppose) {
@@ -109,6 +119,33 @@ export function ProspectCard({
     <div className="grid gap-5 border-t bg-background px-4 py-4">
       {prospect.etape === "gagne" && prospect.dateDemarrage && (
         <p className="font-medium text-won">Démarrage le {formaterDate(prospect.dateDemarrage)}</p>
+      )}
+
+      {prospect.prochaineRelance && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm">
+            Relance {prospect.relancesFaites + 1} sur {prospect.relancesMax}, prévue le{" "}
+            {formaterDate(prospect.prochaineRelance)}
+          </p>
+          {relancer && (
+            <Button
+              type="button"
+              disabled={relanceEnCours}
+              onClick={() =>
+                demarrerRelance(async () => {
+                  setRelance(await relancer(prospect.id));
+                })
+              }
+            >
+              Relancé
+            </Button>
+          )}
+          {relance?.statut === "impossible" && (
+            <p role="alert" className="text-sm text-destructive">
+              {relance.raison}
+            </p>
+          )}
+        </div>
       )}
 
       {verificationEnCours && (

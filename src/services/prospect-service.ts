@@ -1,7 +1,15 @@
 // Couche service : ajout et lecture des prospects. Le dépôt est injecté ; seul son type est importé.
 import type { SourceEntreprises } from "@/data/entreprise-source";
 import type { ProspectRecord, ProspectRepository } from "@/data/prospect-repository";
-import { REGLAGES_PAR_DEFAUT, estARelancer, prochaineRelance } from "./relances";
+import type { ReglagesRepository } from "@/data/reglages-repository";
+import {
+  REGLAGES_PAR_DEFAUT,
+  estARelancer,
+  prochaineRelance,
+  validerReglages,
+  type ErreursReglages,
+  type ReglagesRelance,
+} from "./relances";
 import {
   PROVENANCE_SAISIE_MANUELLE,
   REDUCTION_OPPOSE,
@@ -75,7 +83,13 @@ export type DependancesService = {
   source?: SourceEntreprises;
   /** La date du jour, AAAA-MM-JJ. Le service ne lit jamais l'horloge lui-même. */
   aujourdhui?: () => string;
+  /** Les réglages des relances enregistrés (lot 6) ; sans eux, les réglages par défaut. */
+  reglages?: ReglagesRepository;
 };
+
+export type ResultatReglages =
+  | { statut: "enregistre"; reglages: ReglagesRelance }
+  | { statut: "invalide"; erreurs: ErreursReglages };
 
 export type ProspectService = {
   /** Saisie manuelle : la fiche part à « À contacter », marquée « à compléter » pour l'agent. */
@@ -96,12 +110,20 @@ export type ProspectService = {
   relance(id: number): Promise<ResultatRelance>;
   /** Les prospects dont la date de relance est atteinte. */
   listerARelancer(): Promise<Prospect[]>;
+  /** Les réglages des relances en vigueur (lot 6). */
+  reglages(): Promise<ReglagesRelance>;
+  /** Modifie les réglages ; les prochaines dates sont recalculées d'elles-mêmes. */
+  modifierReglages(saisie: ReglagesRelance): Promise<ResultatReglages>;
 };
 
 
 export function createProspectService(repo: ProspectRepository, dependances: DependancesService = {}): ProspectService {
   const { source } = dependances;
-  const reglages = REGLAGES_PAR_DEFAUT;
+  /** Les réglages en vigueur, relus avant chaque opération : une modification s'applique tout de suite. */
+  let reglages: ReglagesRelance = REGLAGES_PAR_DEFAUT;
+  async function chargerReglages() {
+    reglages = (await dependances.reglages?.lire()) ?? REGLAGES_PAR_DEFAUT;
+  }
   /** La date du jour si elle est fournie ; sans elle, pas de calcul de relance. */
   const jour = (): string | null => dependances.aujourdhui?.() ?? null;
   const aujourdhui =
@@ -148,16 +170,35 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     return verification.statut === "verifie" ? { ...fiche, ...verification.prospect } : fiche;
   }
 
-  return {
+  const service: ProspectService = {
+    async reglages() {
+      return { ...reglages, delaisProposition: [...reglages.delaisProposition] };
+    },
+
+    async modifierReglages(saisie) {
+      const validation = validerReglages(saisie);
+      if (!validation.ok) return { statut: "invalide", erreurs: validation.erreurs };
+      if (!dependances.reglages) throw new Error("Les réglages ne sont pas branchés (voir container.ts).");
+      await dependances.reglages.enregistrer(validation.reglages);
+      reglages = validation.reglages;
+      return { statut: "enregistre", reglages: validation.reglages };
+    },
+
     async relance(id) {
       const fiche = await repo.trouverParId(id);
       if (!fiche) return { statut: "introuvable" };
       if (prochaineRelance(fiche, reglages) === null) {
         return { statut: "impossible", raison: "Ce prospect n'a pas de relance prévue." };
       }
+      const today = aujourdhui();
+      // Un prospect en sommeil relancé se réveille : nouveau départ, avec un nouvel angle (lot 6).
+      // Sinon, la relance compte ; au bout du nombre réglé sans réponse, il passe en sommeil.
+      const relancesFaites = fiche.enSommeil ? 0 : fiche.relancesFaites + 1;
       const relancee = await repo.mettreAJour(id, {
-        relancesFaites: fiche.relancesFaites + 1,
-        derniereRelance: aujourdhui(),
+        relancesFaites,
+        derniereRelance: today,
+        enSommeil: !fiche.enSommeil && relancesFaites >= reglages.maxRelances,
+        ...(fiche.enSommeil ? { dateEtape: today } : {}),
       });
       return { statut: "relance", prospect: versProspect(relancee!) };
     },
@@ -290,8 +331,27 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
       }
       const { etape, dateDemarrage } = validation.valeurs;
       // Entrer dans une étape remet le point de départ des relances à aujourd'hui.
-      const fiche = await repo.mettreAJour(id, { etape, dateDemarrage, dateEtape: jour() });
+      // Le compteur de relances repart de zéro et le prospect sort du sommeil (lot 6).
+      const fiche = await repo.mettreAJour(id, {
+        etape,
+        dateDemarrage,
+        dateEtape: jour(),
+        relancesFaites: 0,
+        derniereRelance: null,
+        enSommeil: false,
+      });
       return fiche ? { statut: "change", prospect: versProspect(fiche) } : { statut: "introuvable" };
     },
   };
+
+  // Chaque opération relit d'abord les réglages enregistrés.
+  return Object.fromEntries(
+    Object.entries(service).map(([nom, operation]) => [
+      nom,
+      async (...args: unknown[]) => {
+        await chargerReglages();
+        return (operation as (...a: unknown[]) => unknown)(...args);
+      },
+    ]),
+  ) as ProspectService;
 }

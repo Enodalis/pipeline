@@ -2,9 +2,16 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { ProspectForm } from "@/components/prospect-form";
 import { ProspectList } from "@/components/prospect-list";
+import { ReglagesForm } from "@/components/reglages-form";
 import { StageCounters } from "@/components/stage-counters";
 import { getProspectService } from "@/services/container";
-import { ajouterProspect, changerEtapeProspect, relancerProspect, verifierEntrepriseProspect } from "./actions";
+import {
+  ajouterProspect,
+  changerEtapeProspect,
+  modifierReglagesRelance,
+  relancerProspect,
+  verifierEntrepriseProspect,
+} from "./actions";
 
 export default function Home() {
   return (
@@ -21,11 +28,16 @@ export default function Home() {
 async function Tableau({ formulaire }: { formulaire: ReactNode }) {
   // La base est lue de façon synchrone : sans connection(), le tableau serait figé au build.
   await connection();
-  const { compteurs, prospects } = await getProspectService().tableau();
+  const service = getProspectService();
+  const { compteurs, prospects } = await service.tableau();
+  const reglages = await service.reglages();
   return (
     <>
       <StageCounters compteurs={compteurs} />
-      {formulaire}
+      <div className="flex flex-wrap items-start gap-3">
+        {formulaire}
+        <ReglagesForm reglages={reglages} action={modifierReglagesRelance} />
+      </div>
       <ProspectList
         prospects={prospects}
         changerEtape={changerEtapeProspect}

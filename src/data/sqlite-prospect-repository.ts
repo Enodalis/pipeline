@@ -9,6 +9,7 @@ import {
   type ProspectRecord,
   type ProspectRepository,
 } from "./prospect-repository";
+import type { ReglagesEnregistres, ReglagesRepository } from "./reglages-repository";
 
 export type SqliteProspectRepository = ProspectRepository & { fermer(): void };
 
@@ -52,6 +53,11 @@ const MIGRATIONS = [
   `ALTER TABLE prospects ADD COLUMN date_etape TEXT;
    ALTER TABLE prospects ADD COLUMN relances_faites INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE prospects ADD COLUMN derniere_relance TEXT;`,
+  // 6 · lot 6 : les réglages des relances, une seule ligne.
+  `CREATE TABLE IF NOT EXISTS reglages (
+     id     INTEGER PRIMARY KEY CHECK (id = 1),
+     valeur TEXT    NOT NULL
+   );`,
 ];
 
 function migrer(db: DatabaseSync) {
@@ -125,11 +131,8 @@ function versParametres(champs: Partial<Omit<ProspectRecord, "id">>): Record<str
   return parametres;
 }
 
-export function createSqliteProspectRepository(chemin: string): SqliteProspectRepository {
-  mkdirSync(dirname(chemin), { recursive: true });
-  const db = new DatabaseSync(chemin);
-  migrer(db);
-
+/** Le dépôt de prospects sur une connexion déjà ouverte et migrée. */
+function depotProspects(db: DatabaseSync): ProspectRepository {
   const colonnes = CHAMPS.map((champ) => COLONNES[champ]);
   const inserer = db.prepare(
     `INSERT INTO prospects (${colonnes.join(", ")}) VALUES (${colonnes.map((c) => `:${c}`).join(", ")}) RETURNING *`,
@@ -181,15 +184,51 @@ export function createSqliteProspectRepository(chemin: string): SqliteProspectRe
     async lister() {
       return (toutes.all() as Ligne[]).map(versFiche);
     },
-    fermer() {
-      db.close();
+  };
+}
+
+/** Le dépôt des réglages (lot 6) : une seule ligne, la valeur en JSON. */
+function depotReglages(db: DatabaseSync): ReglagesRepository {
+  const lire = db.prepare("SELECT valeur FROM reglages WHERE id = 1");
+  const ecrire = db.prepare(
+    "INSERT INTO reglages (id, valeur) VALUES (1, :valeur) ON CONFLICT (id) DO UPDATE SET valeur = excluded.valeur",
+  );
+  return {
+    async lire() {
+      const ligne = lire.get() as { valeur: string } | undefined;
+      return ligne ? (JSON.parse(ligne.valeur) as ReglagesEnregistres) : null;
+    },
+    async enregistrer(reglages) {
+      ecrire.run({ valeur: JSON.stringify(reglages) });
     },
   };
 }
 
-export function createDefaultProspectRepository(): SqliteProspectRepository {
+export type SqliteBase = { prospects: ProspectRepository; reglages: ReglagesRepository; fermer(): void };
+
+/** Ouvre la base (la crée et la migre si besoin) et rend ses dépôts, sur une seule connexion. */
+export function createSqliteBase(chemin: string): SqliteBase {
+  mkdirSync(dirname(chemin), { recursive: true });
+  const db = new DatabaseSync(chemin);
+  migrer(db);
+  return { prospects: depotProspects(db), reglages: depotReglages(db), fermer: () => db.close() };
+}
+
+export function createSqliteProspectRepository(chemin: string): SqliteProspectRepository {
+  const base = createSqliteBase(chemin);
+  return { ...base.prospects, fermer: base.fermer };
+}
+
+/** L'emplacement de la base : PIPELINE_DB_PATH, sinon data/pipeline.db sous le dossier courant. */
+function cheminParDefaut(): string {
   // Chemin résolu à l'exécution : on dit à Turbopack de ne pas tracer le projet entier pour ce fichier.
-  return createSqliteProspectRepository(
-    resolve(/*turbopackIgnore: true*/ process.env.PIPELINE_DB_PATH ?? CHEMIN_PAR_DEFAUT),
-  );
+  return resolve(/*turbopackIgnore: true*/ process.env.PIPELINE_DB_PATH ?? CHEMIN_PAR_DEFAUT);
+}
+
+export function createDefaultBase(): SqliteBase {
+  return createSqliteBase(cheminParDefaut());
+}
+
+export function createDefaultProspectRepository(): SqliteProspectRepository {
+  return createSqliteProspectRepository(cheminParDefaut());
 }

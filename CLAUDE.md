@@ -11,14 +11,19 @@ Lis docs/INTENT.md avant tout travail
 CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
-État actuel : lots 1 à 5 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
-dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la source publique ;
-entrée de l'agent par la CLI, fiches à compléter, opposés ; relances).
+État actuel : les 6 lots de `docs/lots.md` sont livrés (ajout manuel par nom ou SIREN ; compteurs par étape,
+liste triée, fiche dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la
+source publique ; entrée de l'agent par la CLI, fiches à compléter, opposés ; relances ; mise en sommeil et
+réglages). Reste hors lots : la sauvegarde de la base sur le NAS.
 
 Relances : règles pures dans `src/services/relances.ts` (calendrier fixe J+3/J+7/J+14/J+21 compté depuis l'entrée
 en « Proposition envoyée », une relance par semaine ailleurs ; aucune pour un gagné, un perdu, un opposé ou une
 fiche à compléter). La prochaine date et l'étiquette « À relancer » sont **calculées** à la lecture, avec la
 date du jour, à partir de `date_etape`, `relances_faites` et `derniere_relance` : rien n'est stocké d'avance.
+Au bout de `maxRelances` relances sans réponse, le prospect passe en sommeil ; son rappel tombe
+`rappelSommeilMois` après la dernière relance, et « Relancé » le réveille (compteur et point de départ à zéro).
+Changer d'étape remet aussi le compteur à zéro. Les réglages (table `reglages`, une ligne JSON) sont relus avant
+chaque opération du service : les modifier recalcule toutes les dates d'elles-mêmes.
 Schéma de base versionné : migrations numérotées dans `src/data/sqlite-prospect-repository.ts`, avec la table
 `COLONNES` (champ ↔ colonne) ; on ajoute une migration et ses colonnes, on ne modifie jamais une migration livrée.
 

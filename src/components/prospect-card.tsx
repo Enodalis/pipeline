@@ -124,8 +124,9 @@ export function ProspectCard({
       {prospect.prochaineRelance && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">
-            Relance {prospect.relancesFaites + 1} sur {prospect.relancesMax}, prévue le{" "}
-            {formaterDate(prospect.prochaineRelance)}
+            {prospect.enSommeil
+              ? `En sommeil après ${prospect.relancesFaites} relances sans réponse : rappel prévu le ${formaterDate(prospect.prochaineRelance)}`
+              : `Relance ${prospect.relancesFaites + 1} sur ${prospect.relancesMax}, prévue le ${formaterDate(prospect.prochaineRelance)}`}
           </p>
           {relancer && (
             <Button

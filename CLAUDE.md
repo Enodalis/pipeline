@@ -153,5 +153,5 @@ détaillées par couche, avec leurs contrôles, sont dans `.claude/rules/`.
   doivent rester des fonctions pures, indépendantes de la base et de Next, pour être testables seules.
 - Le SIREN est la clé de dédoublonnage et sert à interroger la source publique officielle des entreprises
   (état, CA). Un CA absent est un cas normal, pas une erreur.
-- Un seul écran : compteurs par étape en haut, liste triée dessous, fiche dépliée sur place. Un seul compte ;
-  l'application en ligne n'est accessible qu'après authentification (à faire avant le déploiement sur Vercel).
+- Un seul écran : compteurs par étape en haut, liste triée dessous, fiche dépliée sur place. Un seul compte,
+  sans authentification ni gestion de droits.

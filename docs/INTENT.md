@@ -1,6 +1,7 @@
 # Intention · CRM Enodalis
 
 ## Produit
+
 Un CRM de prospection pour une seule personne, au service d'Enodalis.
 Un agent trouve des entreprises pendant mes sessions de travail et les enregistre dans le CRM sans que je saisisse rien.
 Je fais ensuite le suivi dans le CRM : je fais avancer chaque prospect d'étape en étape et je vois qui relancer.
@@ -18,10 +19,11 @@ Un prospect gagné porte sa date de démarrage.
 
 La relance n'est pas une étape : c'est une date attachée au prospect, quelle que soit son étape.
 Relances par défaut, toutes modifiables dans des réglages :
-- après une proposition envoyée, plus resserrées au début puis espacées : J+3, J+7, J+14, J+21 ;
-- aux autres étapes, une relance par semaine ;
-- au bout de 4 relances sans réponse, le prospect est mis en sommeil, avec un rappel 3 mois plus tard
-  pour revenir avec un nouvel angle. Il n'est pas supprimé.
+
+* après une proposition envoyée, plus resserrées au début puis espacées : J+3, J+7, J+14, J+21 ;
+* aux autres étapes, une relance par semaine ;
+* au bout de 4 relances sans réponse, le prospect est mis en sommeil, avec un rappel 3 mois plus tard
+pour revenir avec un nouvel angle. Il n'est pas supprimé.
 
 À la date de relance prévue, l'étiquette « À relancer » apparaît d'elle-même sur le prospect.
 Un bouton « Relancé » retire l'étiquette et calcule la prochaine date.
@@ -49,6 +51,7 @@ Un tri fait remonter en tête les prospects à relancer.
 La fiche complète d'un prospect s'ouvre dans ce même écran.
 
 ## Architecture
+
 L'application tourne en local sur le PC ; elle sera ensuite déployée sur Vercel.
 En production, les données vivent dans une base Turso (libSQL), hébergée en Europe.
 En local, l'application garde une base SQLite sur le PC.
@@ -60,6 +63,7 @@ Seule la couche données parle à la base.
 Les règles de relance, de mise en sommeil et de traitement des prospects opposés ont des tests.
 
 ## Contraintes
+
 Un seul utilisateur.
 Le CRM ne recherche pas les prospects lui-même : il les reçoit de l'agent, ou de moi par un nom ou un SIREN
 que l'agent complète ensuite. L'app n'appelle aucune IA. Ses seuls services hébergés sont Turso et Vercel ;
@@ -69,46 +73,53 @@ Le CA n'est publié que pour une partie des entreprises : son absence est un cas
 Plus tard, quand un agent enverra les relances, chaque lot de messages sera soumis à ma validation avant envoi.
 
 ## Hors périmètre
+
 Un seul compte : pas de gestion de droits ni de multi-utilisateur.
-L'application en ligne n'est accessible qu'après authentification.
 Pas d'application mobile.
 Pas d'envoi automatique des relances dans cette première version : l'étiquette seulement.
 Pas de recherche de prospects dans l'application.
 Un seul écran : pas de pages de statistiques, de rapports ni de tableaux de bord séparés.
 
 ## Critères d'acceptation
+
 Entrée et données
-- Un agent ajoute un prospect sans passer par l'écran, il apparaît dans la liste.
-- Un agent qui ajoute un prospect au SIREN déjà enregistré ne crée pas de doublon.
-- Après redémarrage du PC, mes prospects sont toujours là.
-- À partir du SIREN, la fiche affiche l'état de l'entreprise (active ou fermée) et son CA ; un CA non publié laisse la case vide, sans erreur.
-- Un prospect marqué « opposé » ne garde que son nom et son SIREN, et ne reçoit jamais l'étiquette « À relancer ».
+
+* Un agent ajoute un prospect sans passer par l'écran, il apparaît dans la liste.
+* Un agent qui ajoute un prospect au SIREN déjà enregistré ne crée pas de doublon.
+* Après redémarrage du PC, mes prospects sont toujours là.
+* À partir du SIREN, la fiche affiche l'état de l'entreprise (active ou fermée) et son CA ; un CA non publié laisse la case vide, sans erreur.
+* Un prospect marqué « opposé » ne garde que son nom et son SIREN, et ne reçoit jamais l'étiquette « À relancer ».
 
 Saisie manuelle
-- Depuis l'écran, j'ajoute une entreprise avec seulement son nom ou seulement son SIREN ; sans l'un ni l'autre, l'ajout est refusé.
-- La fiche apparaît à « À contacter » avec la marque « à compléter » et la provenance « Saisie manuelle ».
-- Un SIREN saisi déjà enregistré ne crée pas de doublon ; un SIREN marqué « opposé » est refusé.
-- Avec un SIREN saisi, la fiche affiche l'état de l'entreprise et son CA sans attendre l'agent.
-- Un agent lit la liste des fiches à compléter, les complète et retire la marque, sans passer par l'écran.
-- Quand l'agent trouve pour une fiche saisie par son nom un SIREN déjà enregistré, il ne reste qu'une fiche.
-- Une fiche à compléter ne reçoit pas l'étiquette « À relancer ».
+
+* Depuis l'écran, j'ajoute une entreprise avec seulement son nom ou seulement son SIREN ; sans l'un ni l'autre, l'ajout est refusé.
+* La fiche apparaît à « À contacter » avec la marque « à compléter » et la provenance « Saisie manuelle ».
+* Un SIREN saisi déjà enregistré ne crée pas de doublon ; un SIREN marqué « opposé » est refusé.
+* Avec un SIREN saisi, la fiche affiche l'état de l'entreprise et son CA sans attendre l'agent.
+* Un agent lit la liste des fiches à compléter, les complète et retire la marque, sans passer par l'écran.
+* Quand l'agent trouve pour une fiche saisie par son nom un SIREN déjà enregistré, il ne reste qu'une fiche.
+* Une fiche à compléter ne reçoit pas l'étiquette « À relancer ».
 
 Écran
-- En haut de l'écran, je vois le nombre total de prospects suivis et le nombre de prospects à chaque étape.
-- Je clique sur le chiffre d'une étape : la liste ne montre plus que ses prospects ; un clic sur le total les remontre tous.
-- La liste va de Gagné à À contacter ; en sommeil et perdus sont tout en bas.
-- Je change l'étape d'un prospect depuis l'écran, y compris en sautant une étape : il change de place et les chiffres se mettent à jour.
-- Je déplie un prospect et vois sa fiche complète sans quitter l'écran.
-- Un prospect gagné affiche sa date de démarrage.
+
+* En haut de l'écran, je vois le nombre total de prospects suivis et le nombre de prospects à chaque étape.
+* Je clique sur le chiffre d'une étape : la liste ne montre plus que ses prospects ; un clic sur le total les remontre tous.
+* La liste va de Gagné à À contacter ; en sommeil et perdus sont tout en bas.
+* Je change l'étape d'un prospect depuis l'écran, y compris en sautant une étape : il change de place et les chiffres se mettent à jour.
+* Je déplie un prospect et vois sa fiche complète sans quitter l'écran.
+* Un prospect gagné affiche sa date de démarrage.
 
 Relances
-- À la date de relance prévue, l'étiquette « À relancer » apparaît sans action de ma part ; un tri fait remonter ces prospects en tête.
-- Je clique sur « Relancé » : l'étiquette disparaît et la prochaine date de relance est calculée ; un agent peut faire la même chose sans passer par l'écran.
-- Après une proposition envoyée, les relances tombent à J+3, J+7, J+14 et J+21 ; aux autres étapes, une par semaine.
-- Après 4 relances sans réponse, le prospect passe en sommeil, avec un rappel prévu 3 mois plus tard.
-- Quand un prospect change d'étape, son compteur de relances repart de zéro.
-- Si je modifie le délai ou le nombre de relances dans les réglages, les prochaines dates sont recalculées.
+
+* À la date de relance prévue, l'étiquette « À relancer » apparaît sans action de ma part ; un tri fait remonter ces prospects en tête.
+* Je clique sur « Relancé » : l'étiquette disparaît et la prochaine date de relance est calculée ; un agent peut faire la même chose sans passer par l'écran.
+* Après une proposition envoyée, les relances tombent à J+3, J+7, J+14 et J+21 ; aux autres étapes, une par semaine.
+* Après 4 relances sans réponse, le prospect passe en sommeil, avec un rappel prévu 3 mois plus tard.
+* Quand un prospect change d'étape, son compteur de relances repart de zéro.
+* Si je modifie le délai ou le nombre de relances dans les réglages, les prochaines dates sont recalculées.
 
 Architecture
-- Les données sont sauvegardées sur le NAS.
-- Passer à une autre base de données ne modifie que la couche données.
+
+* Les données sont sauvegardées sur le NAS.
+* Passer à une autre base de données ne modifie que la couche données.
+

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import type { ResultatReglages } from "@/services/prospect-service";
 import type { ReglagesRelance } from "@/services/relances";
 
@@ -65,7 +66,7 @@ export function ReglagesForm({ reglages, action }: { reglages: ReglagesRelance; 
                 aria-invalid={erreurs[champ.nom] ? true : undefined}
                 aria-describedby={`${id}-${champ.nom}-aide`}
               />
-              <p id={`${id}-${champ.nom}-aide`} className={erreurs[champ.nom] ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+              <p id={`${id}-${champ.nom}-aide`} className={cn("text-xs", erreurs[champ.nom] ? "text-destructive" : "text-muted-foreground")}>
                 {erreurs[champ.nom] ?? champ.aide}
               </p>
             </div>

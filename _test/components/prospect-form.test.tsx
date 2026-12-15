@@ -78,6 +78,37 @@ describe("couche présentation : ProspectForm", () => {
     expect(await screen.findByText("Courtage Exemple ajoutée.")).toBeDefined();
   });
 
+  test("rouvert après « Fermer », le formulaire repart vide, sans l'ancien message (#13)", async () => {
+    const action = async (): Promise<EtatFormulaire> => ({
+      statut: "invalide",
+      erreurs: { siren: "Le SIREN compte 9 chiffres." },
+      saisie: { nom: "", siren: "12345678" },
+    });
+    ouvrirEtEnvoyer(action, { siren: "12345678" });
+    await screen.findByText("Le SIREN compte 9 chiffres.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une entreprise" }));
+
+    expect(screen.queryByText("Le SIREN compte 9 chiffres.")).toBeNull();
+    expect((screen.getByLabelText("SIREN") as HTMLInputElement).value).toBe("");
+  });
+
+  test("rouvert après un ajout, le formulaire n'affiche plus la confirmation (#13)", async () => {
+    const action = async (): Promise<EtatFormulaire> => ({
+      statut: "cree",
+      prospect: unProspect({ id: 1 }),
+      saisie: { nom: "Courtage Exemple", siren: "" },
+    });
+    ouvrirEtEnvoyer(action, { nom: "Courtage Exemple" });
+    await screen.findByText("Courtage Exemple ajoutée.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une entreprise" }));
+
+    expect(screen.queryByText("Courtage Exemple ajoutée.")).toBeNull();
+  });
+
   test("refuse un SIREN marqué « opposé », avec un message clair (lot 4)", async () => {
     const action = async (): Promise<EtatFormulaire> => ({
       statut: "oppose",

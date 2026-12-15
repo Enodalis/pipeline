@@ -71,18 +71,18 @@ function LigneProspect({ prospect, changerEtape, verifier, relancer }: { prospec
         <span className="flex flex-wrap items-center gap-2">
           {prospect.oppose ? (
             <Badge variant="outline" className="border-destructive bg-card text-destructive">
-              <span aria-hidden className={cn("size-2 rounded-xs", PASTILLE.oppose)} />
+              <span aria-hidden className={cn("size-2 rounded-sm", PASTILLE.oppose)} />
               Opposé
             </Badge>
           ) : (
             <Badge variant="outline" className="bg-card">
-              <span aria-hidden className={cn("size-2 rounded-xs", PASTILLE[prospect.etape])} />
+              <span aria-hidden className={cn("size-2 rounded-sm", PASTILLE[prospect.etape])} />
               {ETAPES[prospect.etape]}
             </Badge>
           )}
           {groupeAffichage(prospect) === "en_sommeil" && (
             <Badge variant="outline" className="bg-card text-muted-foreground">
-              <span aria-hidden className={cn("size-2 rounded-xs", PASTILLE.en_sommeil)} />
+              <span aria-hidden className={cn("size-2 rounded-sm", PASTILLE.en_sommeil)} />
               En sommeil
             </Badge>
           )}

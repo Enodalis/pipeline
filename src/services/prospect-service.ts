@@ -1,10 +1,11 @@
 // Couche service : ajout et lecture des prospects. Le dépôt est injecté ; seul son type est importé.
 import type { SourceEntreprises } from "@/data/entreprise-source";
-import type { ProspectRecord, ProspectRepository } from "@/data/prospect-repository";
+import type { NouveauProspect, ProspectRecord, ProspectRepository } from "@/data/prospect-repository";
 import type { ReglagesRepository } from "@/data/reglages-repository";
 import {
   REGLAGES_PAR_DEFAUT,
   estARelancer,
+  estEnSommeil,
   prochaineRelance,
   validerReglages,
   type ErreursReglages,
@@ -14,6 +15,7 @@ import {
   PROVENANCE_SAISIE_MANUELLE,
   REDUCTION_OPPOSE,
   compterParEtape,
+  estEtape,
   trierPourAffichage,
   validerAjout,
   validerChangementEtape,
@@ -62,6 +64,7 @@ export type ResultatCompletion =
   | { statut: "fusionne"; prospect: Prospect; supprime: number }
   | { statut: "oppose"; prospect: Prospect }
   | { statut: "invalide"; erreurs: ErreursAgent }
+  | { statut: "impossible"; raison: string }
   | { statut: "introuvable" };
 
 export type ResultatChangementEtape =
@@ -135,13 +138,32 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
   /** Une fiche vue par l'écran et l'agent : avec sa prochaine relance et l'étiquette « À relancer ». */
   function versProspect(fiche: ProspectRecord): Prospect {
     const today = jour();
+    // Une étape inconnue (base modifiée à la main, ancien code) est signalée plutôt qu'affichée vide.
+    if (!estEtape(fiche.etape)) throw new Error(`étape inconnue « ${fiche.etape} » (fiche ${fiche.id})`);
     return {
       ...fiche,
-      etape: fiche.etape as EtapeCode,
+      etape: fiche.etape,
+      enSommeil: estEnSommeil(fiche, reglages),
       prochaineRelance: prochaineRelance(fiche, reglages),
       aRelancer: today !== null && estARelancer(fiche, today, reglages),
       relancesMax: reglages.maxRelances,
     };
+  }
+
+  /**
+   * Enregistre une nouvelle fiche. Si son SIREN a été pris ailleurs entre la vérification et l'écriture
+   * (un autre onglet, l'agent), le dépôt la refuse : on rend alors la fiche déjà enregistrée.
+   */
+  async function enregistrer(
+    nouvelle: NouveauProspect,
+  ): Promise<{ cree: ProspectRecord; existant?: never } | { existant: ProspectRecord; cree?: never }> {
+    try {
+      return { cree: await repo.ajouter(nouvelle) };
+    } catch (erreur) {
+      const existant = nouvelle.siren ? await repo.trouverParSiren(nouvelle.siren) : null;
+      if (existant) return { existant };
+      throw erreur;
+    }
   }
 
   /** Interroge la source par le SIREN de la fiche. Une source qui ne répond pas ne casse rien. */
@@ -193,12 +215,13 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
       const today = aujourdhui();
       // Un prospect en sommeil relancé se réveille : nouveau départ, avec un nouvel angle (lot 6).
       // Sinon, la relance compte ; au bout du nombre réglé sans réponse, il passe en sommeil.
-      const relancesFaites = fiche.enSommeil ? 0 : fiche.relancesFaites + 1;
+      const endormi = estEnSommeil(fiche, reglages);
+      const relancesFaites = endormi ? 0 : fiche.relancesFaites + 1;
       const relancee = await repo.mettreAJour(id, {
         relancesFaites,
         derniereRelance: today,
-        enSommeil: !fiche.enSommeil && relancesFaites >= reglages.maxRelances,
-        ...(fiche.enSommeil ? { dateEtape: today } : {}),
+        enSommeil: !endormi && relancesFaites >= reglages.maxRelances,
+        ...(endormi ? { dateEtape: today } : {}),
       });
       return { statut: "relance", prospect: versProspect(relancee!) };
     },
@@ -229,7 +252,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
       }
       if (existant) return { statut: "doublon", existant: versProspect(existant) };
 
-      const fiche = await repo.ajouter({
+      const enregistre = await enregistrer({
         nom,
         siren,
         etape: "a_contacter",
@@ -238,7 +261,8 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         provenance: provenance!,
         ...contact,
       });
-      return { statut: "cree", prospect: versProspect(await verifierSiPossible(fiche)) };
+      if (enregistre.existant) return { statut: "doublon", existant: versProspect(enregistre.existant) };
+      return { statut: "cree", prospect: versProspect(await verifierSiPossible(enregistre.cree)) };
     },
 
     async listerACompleter() {
@@ -248,6 +272,9 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     async completer(id, saisie) {
       const fiche = await repo.trouverParId(id);
       if (!fiche) return { statut: "introuvable" };
+      // Seule une fiche saisie à la main, pas encore complétée, se complète : ni un prospect suivi, ni un opposé.
+      if (fiche.oppose) return { statut: "impossible", raison: "Ce prospect est opposé : il ne se complète pas." };
+      if (!fiche.aCompleter) return { statut: "impossible", raison: "Cette fiche n'est pas à compléter." };
       const validation = validerSaisieAgent(saisie, { provenanceRequise: false });
       if (!validation.ok) return { statut: "invalide", erreurs: validation.erreurs };
       const { nom, siren, oppose, contact } = validation.valeurs;
@@ -256,6 +283,11 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
       const autre = await repo.trouverParSiren(siren);
       if (autre && autre.id !== id) {
         let gardee: ProspectRecord | null;
+        if (autre.oppose) {
+          // Un opposé reste réduit à son nom et son SIREN : on ne lui recopie rien.
+          await repo.supprimer(id);
+          return { statut: "oppose", prospect: versProspect(autre) };
+        }
         if (oppose) {
           gardee = await repo.mettreAJour(autre.id, REDUCTION_OPPOSE);
         } else {
@@ -299,7 +331,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         if (existant) return { statut: "doublon", existant: versProspect(existant) };
       }
 
-      const fiche = await repo.ajouter({
+      const enregistre = await enregistrer({
         nom,
         siren,
         etape: "a_contacter",
@@ -307,6 +339,11 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         aCompleter: true,
         provenance: PROVENANCE_SAISIE_MANUELLE,
       });
+      if (enregistre.existant) {
+        const existant = versProspect(enregistre.existant);
+        return existant.oppose ? { statut: "oppose", existant } : { statut: "doublon", existant };
+      }
+      const fiche = enregistre.cree;
       // Avec un SIREN, l'état et le CA sont connus tout de suite, sans attendre l'agent.
       if (siren !== null && source) {
         const verification = await verifier(fiche, source);
@@ -330,6 +367,13 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         return { statut: "invalide", erreurs: validation.erreurs };
       }
       const { etape, dateDemarrage } = validation.valeurs;
+      const actuelle = await repo.trouverParId(id);
+      if (!actuelle) return { statut: "introuvable" };
+      // Rester dans la même étape n'est pas un changement : seule la date de démarrage d'un gagné se corrige.
+      if (etape === actuelle.etape) {
+        const corrigee = await repo.mettreAJour(id, { dateDemarrage });
+        return corrigee ? { statut: "change", prospect: versProspect(corrigee) } : { statut: "introuvable" };
+      }
       // Entrer dans une étape remet le point de départ des relances à aujourd'hui.
       // Le compteur de relances repart de zéro et le prospect sort du sommeil (lot 6).
       const fiche = await repo.mettreAJour(id, {

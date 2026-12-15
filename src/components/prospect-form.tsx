@@ -33,8 +33,6 @@ function message(etat: EtatFormulaire): string | null {
 
 export function ProspectForm({ action }: { action: ActionAjout }) {
   const [ouvert, setOuvert] = useState(false);
-  const [etat, envoyer, enCours] = useActionState(action, ETAT_INITIAL);
-  const id = useId();
 
   if (!ouvert) {
     return (
@@ -45,6 +43,13 @@ export function ProspectForm({ action }: { action: ActionAjout }) {
       </div>
     );
   }
+  return <FormulaireAjout action={action} fermer={() => setOuvert(false)} />;
+}
+
+/** Le formulaire ouvert. Démonté à la fermeture : rouvert, il repart vide, sans l'ancien message. */
+function FormulaireAjout({ action, fermer }: { action: ActionAjout; fermer: () => void }) {
+  const [etat, envoyer, enCours] = useActionState(action, ETAT_INITIAL);
+  const id = useId();
 
   // Après un refus, la saisie est conservée ; après un ajout, le formulaire repart vide.
   const valeurs = etat.statut === "invalide" || etat.statut === "doublon" ? etat.saisie : { nom: "", siren: "" };
@@ -99,7 +104,7 @@ export function ProspectForm({ action }: { action: ActionAjout }) {
             <Button type="submit" disabled={enCours}>
               Ajouter
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setOuvert(false)}>
+            <Button type="button" variant="ghost" onClick={fermer}>
               Fermer
             </Button>
           </div>

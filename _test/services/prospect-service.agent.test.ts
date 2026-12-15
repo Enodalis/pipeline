@@ -156,6 +156,50 @@ describe("couche service : fiches à compléter (lot 4)", () => {
     });
   });
 
+  test("compléter une fiche dont le SIREN est celui d'un opposé ne lui recopie aucune coordonnée (#15)", async () => {
+    const { prospects } = service();
+    const oppose = await prospects.ajouterDepuisAgent({ ...trouveParAgent, oppose: true });
+    const idOppose = oppose.statut === "oppose" ? oppose.prospect.id : -1;
+    const saisie = await prospects.ajouter({ nom: "Courtage Exemple" });
+    const idSaisie = saisie.statut === "cree" ? saisie.prospect.id : -1;
+
+    const resultat = await prospects.completer(idSaisie, { ...trouveParAgent });
+
+    expect(resultat).toMatchObject({
+      statut: "oppose",
+      prospect: { id: idOppose, oppose: true, dirigeant: null, telephone: null, email: null },
+    });
+    const liste = await prospects.lister();
+    expect(liste).toHaveLength(1);
+    expect(liste[0]).toMatchObject({ id: idOppose, oppose: true, dirigeant: null, email: null, site: null });
+  });
+
+  test("compléter une fiche qui n'est pas à compléter est refusé, sans rien supprimer (#16)", async () => {
+    const { prospects } = service();
+    const enCours = await prospects.ajouterDepuisAgent({ ...trouveParAgent, siren: "987654321" });
+    const idEnCours = enCours.statut === "cree" ? enCours.prospect.id : -1;
+    await prospects.changerEtape(idEnCours, { etape: "demo_faite" });
+    await prospects.ajouterDepuisAgent(trouveParAgent);
+
+    const resultat = await prospects.completer(idEnCours, { nom: "B", siren: "123456789" });
+
+    expect(resultat).toEqual({ statut: "impossible", raison: expect.any(String) });
+    const liste = await prospects.lister();
+    expect(liste).toHaveLength(2);
+    expect(liste.find((p) => p.id === idEnCours)).toMatchObject({ etape: "demo_faite", siren: "987654321" });
+  });
+
+  test("compléter un opposé est refusé : il ne retrouve pas de coordonnées (#16)", async () => {
+    const { prospects } = service();
+    const oppose = await prospects.ajouterDepuisAgent({ ...trouveParAgent, oppose: true });
+    const idOppose = oppose.statut === "oppose" ? oppose.prospect.id : -1;
+
+    const resultat = await prospects.completer(idOppose, { ...trouveParAgent });
+
+    expect(resultat).toEqual({ statut: "impossible", raison: expect.any(String) });
+    expect((await prospects.lister())[0]).toMatchObject({ oppose: true, dirigeant: null, email: null });
+  });
+
   test("compléter un prospect inconnu le signale introuvable", async () => {
     const { prospects } = service();
     expect(await prospects.completer(424242, trouveParAgent)).toEqual({ statut: "introuvable" });

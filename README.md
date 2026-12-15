@@ -1,6 +1,6 @@
 # Pipeline
 
-CRM de prospection local, mono-utilisateur. L'intention du projet est dans [INTENT.md](INTENT.md).
+CRM de prospection local, mono-utilisateur. L'intention du projet est dans [docs/INTENT.md](docs/INTENT.md).
 
 ## Démarrer
 

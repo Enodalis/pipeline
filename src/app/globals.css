@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design system Enodalis, appliqué au thème shadcn (voir design-options.html, option 1).
+ * Design system Enodalis, appliqué au thème shadcn (voir docs/design-options.html, option 1).
  * Papier #F6F5F0, encre #161B2C, bleu action #2E49E6 (bouton principal et étiquette « À relancer »).
  * Les étapes du pipeline foncent à mesure que le prospect avance (stage-1 → stage-5), Gagné en vert.
  */

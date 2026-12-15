@@ -2,17 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Lis INTENT.md avant tout travail
+Lis docs/INTENT.md avant tout travail
 
 @AGENTS.md
 
 ## Projet
 
-CRM de prospection local et mono-utilisateur pour Enodalis. **`INTENT.md` fait foi** : périmètre, étapes du
+CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
 État actuel : lot 1 livré (ajout manuel d'une entreprise par son nom ou son SIREN, liste, base SQLite).
-Découpage et avancement : `lots.md` et les issues GitHub au label `lot`.
+Découpage et avancement : `docs/lots.md` et les issues GitHub au label `lot`.
 
 ## Commandes
 
@@ -59,7 +59,7 @@ jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` s
   appelle `refresh()` (de `next/cache`).
 - Tailwind passe par le loader Turbopack `@tailwindcss/turbopack` déclaré dans `next.config.ts`, pas par PostCSS.
 - UI : shadcn (preset `base-nova`, sur **Base UI**, pas Radix ; composants dans `src/components/ui/`, ajout par
-  `pnpm dlx shadcn@latest add <nom>`). Thème = design system Enodalis (option 1 de `design-options.html`) dans
+  `pnpm dlx shadcn@latest add <nom>`). Thème = design system Enodalis (option 1 de `docs/design-options.html`) dans
   `src/app/globals.css` : jetons shadcn plus `relance`, `won`, `stage-1`…`stage-5` (étapes, du plus clair au plus
   avancé), `stage-off`. Polices dans `layout.tsx` : Space Grotesk (titres), Instrument Sans (texte), IBM Plex Mono
   (`font-mono`, pour SIREN, dates, CA). Un `Select` Base UI affiche la valeur brute si on ne lui passe pas `items`.

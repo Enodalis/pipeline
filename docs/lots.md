@@ -1,6 +1,6 @@
 # Découpage de Pipeline en lots
 
-Chaque lot est une chose que l'utilisateur fait de bout en bout, de l'écran à la base. `INTENT.md` fait foi
+Chaque lot est une chose que l'utilisateur fait de bout en bout, de l'écran à la base. [`INTENT.md`](INTENT.md) fait foi
 pour le périmètre ; les lots se livrent dans l'ordre.
 
 ## Lot 1 · Ajouter une entreprise par son nom ou son SIREN

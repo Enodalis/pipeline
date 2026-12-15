@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, Instrument_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-// Design system Enodalis (voir design-options.html, option 1).
+// Design system Enodalis (voir docs/design-options.html, option 1).
 // Titres : Space Grotesk ; texte : Instrument Sans ; chiffres (SIREN, dates, CA) : IBM Plex Mono.
 const instrumentSans = Instrument_Sans({
   variable: "--font-instrument-sans",

@@ -25,7 +25,7 @@ Règles métier et orchestration (`src/services/`).
 - **Tests écrits avant le code.** Pour chaque règle, on écrit d'abord le test, dans `_test/services/`
   (`src/services/xxx.ts` → `_test/services/xxx.test.ts`), on le lance et on le voit échouer pour la bonne raison (fonction absente ou
   résultat faux, pas une erreur d'import), puis on écrit le code qui le fait passer. Un critère
-  d'acceptation de `INTENT.md` qui touche une règle donne au moins un test. Les tests utilisent un dépôt en
+  d'acceptation de `docs/INTENT.md` qui touche une règle donne au moins un test. Les tests utilisent un dépôt en
   mémoire, jamais la vraie base.
 
 ## Comment vérifier

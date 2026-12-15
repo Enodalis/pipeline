@@ -8,8 +8,9 @@ Lis docs/INTENT.md avant tout travail
 
 ## Projet
 
-CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
-pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
+CRM de prospection mono-utilisateur pour Enodalis, sur le PC (SQLite) et en production sur Turso, avant un
+déploiement sur Vercel. **`docs/INTENT.md` fait foi** : périmètre, étapes du pipeline, règles de relance,
+critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
 État actuel : les 6 lots de `docs/lots.md` sont livrés (ajout manuel par nom ou SIREN ; compteurs par étape,
 liste triée, fiche dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la
@@ -24,8 +25,9 @@ Au bout de `maxRelances` relances sans réponse, le prospect passe en sommeil ; 
 `rappelSommeilMois` après la dernière relance, et « Relancé » le réveille (compteur et point de départ à zéro).
 Changer d'étape remet aussi le compteur à zéro. Les réglages (table `reglages`, une ligne JSON) sont relus avant
 chaque opération du service : les modifier recalcule toutes les dates d'elles-mêmes.
-Schéma de base versionné : migrations numérotées dans `src/data/sqlite-prospect-repository.ts`, avec la table
-`COLONNES` (champ ↔ colonne) ; on ajoute une migration et ses colonnes, on ne modifie jamais une migration livrée.
+Schéma de base versionné : migrations numérotées dans `src/data/schema.ts`, avec la table `COLONNES`
+(champ ↔ colonne), communes à SQLite et à Turso ; on ajoute une migration et ses colonnes, on ne modifie jamais
+une migration livrée.
 
 Source publique des entreprises : API Recherche d'entreprises (`recherche-entreprises.api.gouv.fr`, gratuite,
 sans clé), lue par `src/data/entreprise-source.ts` seulement. Les tests ne l'appellent jamais (fetch factice).
@@ -44,6 +46,8 @@ pnpm test     # Vitest 5, passage unique (vitest run)
 pnpm test:watch
 pnpm test _test/data/prospect-repository.test.ts  # un seul fichier
 pnpm test -t "un dépôt neuf est vide"             # par nom de test
+pnpm --silent db:migrer  # applique le schéma sur Turso, avec les variables de .env.turso (JSON en sortie)
+pnpm --silent db:copier  # copie la base SQLite du PC dans une base Turso migrée et vide (une fois)
 ```
 
 ## Accès de l'agent : la CLI `pnpm --silent crm`
@@ -94,9 +98,18 @@ jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` s
   du code Next (voir `AGENTS.md`).
 - `next.config.ts` active `cacheComponents` et `partialPrefetching` : la lecture de données dynamiques (la base
   locale) doit suivre les règles de Cache Components (Suspense, `"use cache"`). Vérifier dans la doc embarquée.
-- Base : SQLite par le driver intégré **`node:sqlite`** (aucune dépendance), fichier `data/pipeline.db`
-  (remplaçable par `PIPELINE_DB_PATH`), schéma versionné par `PRAGMA user_version` dans
-  `src/data/sqlite-prospect-repository.ts`. Le driver est **synchrone** : une page qui lit la base appelle
+- Base : `src/data/base.ts` choisit **Turso** (`@libsql/client`, `src/data/turso-prospect-repository.ts`) si
+  `TURSO_DATABASE_URL` est définie (avec `TURSO_AUTH_TOKEN`), sinon **SQLite** sur le PC. Sur Turso, le schéma
+  n'est jamais appliqué au démarrage : version dans la table `schema_version`, appliquée par `pnpm --silent
+  db:migrer` (lit `.env.turso`) ; une base en retard refuse de servir en citant cette commande. Ensuite,
+  `pnpm --silent db:copier` copie la base SQLite (`PIPELINE_DB_PATH`) dans Turso, identifiants compris, en une
+  transaction, et refuse une base Turso non vide. Ne jamais mettre les variables Turso dans `.env.local`
+  (`pnpm dev` irait sur la production) ni de valeur dans `.env.example` (versionné, dépôt public). Sous Windows,
+  le driver libSQL garde un fichier local verrouillé après `close()` jusqu'au ramasse-miettes : les tests
+  nettoient par `_test/fixtures/dossier-temporaire.ts`.
+- SQLite : driver intégré **`node:sqlite`** (aucune dépendance), fichier `data/pipeline.db`
+  (remplaçable par `PIPELINE_DB_PATH`), schéma versionné par `PRAGMA user_version` et appliqué à l'ouverture
+  dans `src/data/sqlite-prospect-repository.ts`. Le driver est **synchrone** : une page qui lit la base appelle
   `await connection()` (de `next/server`) avant, dans un composant sous `<Suspense>`, sinon la lecture se fait
   au build et la liste reste figée. Cet appel reste dans la présentation. Après une écriture, la Server Action
   appelle `refresh()` (de `next/cache`).
@@ -133,11 +146,12 @@ détaillées par couche, avec leurs contrôles, sont dans `.claude/rules/`.
   d'accès de l'agent (API HTTP de Next, qui exige que le serveur tourne, ou accès direct à la couche données
   par CLI/MCP) n'est pas encore tranché.
 - **Saisie manuelle par nom ou SIREN** : l'écran crée une fiche « à compléter » (une marque, pas une étape) ;
-  l'agent la complète à sa prochaine session. L'app ne lance jamais l'agent et n'appelle aucune IA ni service
-  payant. Dédoublonnage et refus des « opposés » à la saisie si SIREN, sinon par l'agent au moment de compléter.
+  l'agent la complète à sa prochaine session. L'app ne lance jamais l'agent et n'appelle aucune IA ; ses seuls
+  services hébergés sont Turso et Vercel, et tout passage à une offre payante se décide avant. Dédoublonnage et
+  refus des « opposés » à la saisie si SIREN, sinon par l'agent au moment de compléter.
 - **Règles métier testées** : calcul des relances, mise en sommeil, traitement des prospects « opposés ». Elles
   doivent rester des fonctions pures, indépendantes de la base et de Next, pour être testables seules.
 - Le SIREN est la clé de dédoublonnage et sert à interroger la source publique officielle des entreprises
   (état, CA). Un CA absent est un cas normal, pas une erreur.
-- Un seul écran : compteurs par étape en haut, liste triée dessous, fiche dépliée sur place. Pas d'auth, pas
-  d'accès hors du PC.
+- Un seul écran : compteurs par étape en haut, liste triée dessous, fiche dépliée sur place. Un seul compte ;
+  l'application en ligne n'est accessible qu'après authentification (à faire avant le déploiement sur Vercel).

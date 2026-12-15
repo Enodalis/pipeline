@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createInMemoryReglagesRepository, type ReglagesRepository } from "@/data/reglages-repository";
 import { createSqliteBase } from "@/data/sqlite-prospect-repository";
+import { createTursoBase } from "@/data/turso-prospect-repository";
+import { supprimerDossier } from "../fixtures/dossier-temporaire";
 
 // Lot 6 : les réglages des relances, enregistrés dans la même base que les prospects.
 
@@ -16,9 +19,9 @@ function cheminTemporaire() {
   return join(dossier, "pipeline.db");
 }
 
-afterEach(() => {
+afterEach(async () => {
   for (const base of aFermer.splice(0)) base.fermer();
-  for (const dossier of dossiers.splice(0)) rmSync(dossier, { recursive: true, force: true });
+  for (const dossier of dossiers.splice(0)) await supprimerDossier(dossier);
 });
 
 const reglages = { delaisProposition: [2, 5, 10], delaiHebdo: 10, maxRelances: 3, rappelSommeilMois: 6 };
@@ -29,6 +32,14 @@ const implementations: [string, () => ReglagesRepository][] = [
     "SQLite",
     () => {
       const base = createSqliteBase(cheminTemporaire());
+      aFermer.push(base);
+      return base.reglages;
+    },
+  ],
+  [
+    "libSQL (Turso)",
+    () => {
+      const base = createTursoBase({ url: pathToFileURL(cheminTemporaire()).href }, { migrer: true });
       aFermer.push(base);
       return base.reglages;
     },

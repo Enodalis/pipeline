@@ -49,8 +49,10 @@ Un tri fait remonter en tête les prospects à relancer.
 La fiche complète d'un prospect s'ouvre dans ce même écran.
 
 ## Architecture
-L'application tourne en local sur le PC.
-Les données vivent dans une base légère sur le PC, sauvegardée sur le NAS.
+L'application tourne en local sur le PC ; elle sera ensuite déployée sur Vercel.
+En production, les données vivent dans une base Turso (libSQL), hébergée en Europe.
+En local, l'application garde une base SQLite sur le PC.
+Les données de production sont sauvegardées sur le NAS.
 Un agent peut ajouter, lire et mettre à jour les prospects sans passer par l'écran,
 y compris lire la liste des prospects à relancer et enregistrer une relance faite,
 et lire la liste des fiches à compléter pour les compléter.
@@ -60,14 +62,16 @@ Les règles de relance, de mise en sommeil et de traitement des prospects oppos�
 ## Contraintes
 Un seul utilisateur.
 Le CRM ne recherche pas les prospects lui-même : il les reçoit de l'agent, ou de moi par un nom ou un SIREN
-que l'agent complète ensuite. L'app n'appelle aucune IA ni aucun service payant.
+que l'agent complète ensuite. L'app n'appelle aucune IA. Ses seuls services hébergés sont Turso et Vercel ;
+tout passage à une offre payante se décide avant.
 L'état et le CA d'une entreprise viennent de la source publique officielle des entreprises, à partir du SIREN.
 Le CA n'est publié que pour une partie des entreprises : son absence est un cas normal.
 Plus tard, quand un agent enverra les relances, chaque lot de messages sera soumis à ma validation avant envoi.
 
 ## Hors périmètre
-Pas d'authentification, pas de gestion de droits, pas de multi-utilisateur.
-Pas d'accès en dehors du PC : ni téléphone, ni mise en ligne.
+Un seul compte : pas de gestion de droits ni de multi-utilisateur.
+L'application en ligne n'est accessible qu'après authentification.
+Pas d'application mobile.
 Pas d'envoi automatique des relances dans cette première version : l'étiquette seulement.
 Pas de recherche de prospects dans l'application.
 Un seul écran : pas de pages de statistiques, de rapports ni de tableaux de bord séparés.

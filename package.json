@@ -9,10 +9,13 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "crm": "tsx src/cli/pipeline.ts"
+    "crm": "tsx src/cli/pipeline.ts",
+    "db:migrer": "tsx --env-file-if-exists=.env.turso src/data/migrer-turso.ts",
+    "db:copier": "tsx --env-file-if-exists=.env.turso src/data/copier-vers-turso.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@libsql/client": "^0.18.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.91.0",

@@ -41,7 +41,8 @@ il vérifie qu'il n'est pas déjà enregistré et fusionne les deux fiches s'il 
 que l'entreprise est opposée, la fiche est réduite à son nom et son SIREN comme tout prospect opposé.
 
 L'écran : une interface web locale, ouverte sur le PC, un seul écran, simple.
-En haut, les chiffres : le nombre de prospects à chaque étape.
+En haut, les chiffres : le nombre total de prospects suivis et le nombre à chaque étape.
+Un clic sur le chiffre d'une étape filtre la liste sur cette étape ; un clic sur le total la remontre entière.
 Dessous, la liste complète, triée de l'étape la plus avancée à la moins avancée
 (Gagné, Proposition envoyée, Démo faite, Démo réservée, Contacté, À contacter), en sommeil et perdus tout en bas.
 Un tri fait remonter en tête les prospects à relancer.
@@ -89,7 +90,8 @@ Saisie manuelle
 - Une fiche à compléter ne reçoit pas l'étiquette « À relancer ».
 
 Écran
-- En haut de l'écran, je vois le nombre de prospects à chaque étape.
+- En haut de l'écran, je vois le nombre total de prospects suivis et le nombre de prospects à chaque étape.
+- Je clique sur le chiffre d'une étape : la liste ne montre plus que ses prospects ; un clic sur le total les remontre tous.
 - La liste va de Gagné à À contacter ; en sommeil et perdus sont tout en bas.
 - Je change l'étape d'un prospect depuis l'écran, y compris en sautant une étape : il change de place et les chiffres se mettent à jour.
 - Je déplie un prospect et vois sa fiche complète sans quitter l'écran.

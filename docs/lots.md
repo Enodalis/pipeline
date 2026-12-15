@@ -22,6 +22,8 @@ la moins avancée. Je déplie un prospect pour voir sa fiche complète sur place
 en sautant une étape. Un prospect gagné porte sa date de démarrage.
 
 - [ ] Étant donné des prospects à plusieurs étapes, quand j'ouvre l'écran, alors je vois en haut le nombre de prospects à chaque étape.
+- [ ] Étant donné des prospects à plusieurs étapes, quand j'ouvre l'écran, alors je vois aussi leur nombre total (sans les opposés).
+- [ ] Étant donné la liste complète, quand je clique sur le chiffre d'une étape, alors la liste ne montre plus que ses prospects ; un second clic, ou un clic sur le total, la remontre entière.
 - [ ] Étant donné des prospects à toutes les étapes, quand j'ouvre l'écran, alors la liste va de Gagné à À contacter, avec en sommeil et perdus tout en bas.
 - [ ] Étant donné la liste, quand je clique sur un prospect, alors sa fiche complète se déplie dans l'écran, sans changer de page.
 - [ ] Étant donné un prospect à « Contacté », quand je le passe directement à « Démo faite », alors il change de place dans la liste et les compteurs se mettent à jour.

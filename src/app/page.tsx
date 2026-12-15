@@ -1,9 +1,8 @@
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { ProspectForm } from "@/components/prospect-form";
-import { ProspectList } from "@/components/prospect-list";
 import { ReglagesForm } from "@/components/reglages-form";
-import { StageCounters } from "@/components/stage-counters";
+import { TableauProspects } from "@/components/tableau-prospects";
 import { getProspectService } from "@/services/container";
 import {
   ajouterProspect,
@@ -24,7 +23,7 @@ export default function Home() {
   );
 }
 
-/** En haut les compteurs, puis l'ajout, puis la liste triée de Gagné à À contacter. */
+/** En haut le total et les compteurs (qui filtrent la liste), puis l'ajout et les réglages, puis la liste. */
 async function Tableau({ formulaire }: { formulaire: ReactNode }) {
   // La base est lue de façon synchrone : sans connection(), le tableau serait figé au build.
   await connection();
@@ -32,18 +31,17 @@ async function Tableau({ formulaire }: { formulaire: ReactNode }) {
   const { compteurs, prospects } = await service.tableau();
   const reglages = await service.reglages();
   return (
-    <>
-      <StageCounters compteurs={compteurs} />
+    <TableauProspects
+      compteurs={compteurs}
+      prospects={prospects}
+      changerEtape={changerEtapeProspect}
+      verifier={verifierEntrepriseProspect}
+      relancer={relancerProspect}
+    >
       <div className="flex flex-wrap items-start gap-3">
         {formulaire}
         <ReglagesForm reglages={reglages} action={modifierReglagesRelance} />
       </div>
-      <ProspectList
-        prospects={prospects}
-        changerEtape={changerEtapeProspect}
-        verifier={verifierEntrepriseProspect}
-        relancer={relancerProspect}
-      />
-    </>
+    </TableauProspects>
   );
 }

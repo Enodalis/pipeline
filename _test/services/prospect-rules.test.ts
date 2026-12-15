@@ -2,12 +2,32 @@ import { describe, expect, test } from "vitest";
 import {
   ETAPES,
   compterParEtape,
+  filtrerParGroupe,
   normaliserSiren,
+  totalProspects,
   trierPourAffichage,
   validerAjout,
   validerChangementEtape,
 } from "@/services/prospect-rules";
 import { unProspect } from "../fixtures/prospect";
+
+describe("règle : total et filtre par étape (évolution du lot 2)", () => {
+  const liste = [
+    unProspect({ nom: "Contacté", etape: "contacte" }),
+    unProspect({ nom: "Endormi", etape: "contacte", enSommeil: true }),
+    unProspect({ nom: "Opposé", oppose: true }),
+  ];
+
+  test("le total est la somme des compteurs : les opposés n'y sont pas", () => {
+    expect(totalProspects(compterParEtape(liste))).toBe(2);
+  });
+
+  test("filtrer sur un groupe ne garde que ses prospects ; sans groupe, tous", () => {
+    expect(filtrerParGroupe(liste, "contacte").map((p) => p.nom)).toEqual(["Contacté"]);
+    expect(filtrerParGroupe(liste, "en_sommeil").map((p) => p.nom)).toEqual(["Endormi"]);
+    expect(filtrerParGroupe(liste, null)).toEqual(liste);
+  });
+});
 
 describe("règle : les opposés (lot 4)", () => {
   test("les opposés vont tout en bas de la liste, après les perdus", () => {

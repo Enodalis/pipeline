@@ -212,3 +212,15 @@ export const REDUCTION_OPPOSE = {
   verifieLe: null,
   ...(Object.fromEntries(CHAMPS_CONTACT.map((champ) => [champ, null])) as Record<ChampContact, null>),
 } as const;
+
+// Évolution du lot 2 : le total et le filtre par étape.
+
+/** Le total des prospects suivis : la somme des compteurs, donc sans les opposés. */
+export function totalProspects(compteurs: Compteur[]): number {
+  return compteurs.reduce((total, compteur) => total + compteur.nombre, 0);
+}
+
+/** Les prospects d'un groupe d'affichage (une étape, « en sommeil »…) ; sans groupe, tous. */
+export function filtrerParGroupe<T extends ProspectTriable>(prospects: T[], groupe: GroupeAffichage | null): T[] {
+  return groupe === null ? prospects : prospects.filter((p) => groupeAffichage(p) === groupe);
+}

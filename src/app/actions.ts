@@ -1,9 +1,19 @@
 "use server";
 
-// Couche présentation : Server Action du formulaire d'ajout. Elle ne fait qu'appeler le service.
+// Couche présentation : Server Actions de l'écran. Elles ne font qu'appeler le service.
 import { refresh } from "next/cache";
+import type { EtatEtape } from "@/components/prospect-card";
 import type { EtatFormulaire } from "@/components/prospect-form";
 import { getProspectService } from "@/services/container";
+
+export async function changerEtapeProspect(_etat: EtatEtape, donnees: FormData): Promise<EtatEtape> {
+  const resultat = await getProspectService().changerEtape(Number(donnees.get("id")), {
+    etape: String(donnees.get("etape") ?? ""),
+    dateDemarrage: donnees.has("dateDemarrage") ? String(donnees.get("dateDemarrage")) : null,
+  });
+  if (resultat.statut === "change") refresh();
+  return resultat;
+}
 
 export async function ajouterProspect(_etat: EtatFormulaire, donnees: FormData): Promise<EtatFormulaire> {
   const saisie = {

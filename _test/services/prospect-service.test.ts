@@ -1,10 +1,86 @@
 import { describe, expect, test } from "vitest";
 import { createInMemoryProspectRepository } from "@/data/prospect-repository";
 import { createProspectService } from "@/services/prospect-service";
+import { uneNouvelleFiche } from "../fixtures/prospect";
 
 function service() {
   return createProspectService(createInMemoryProspectRepository());
 }
+
+describe("couche service : ProspectService.tableau et changerEtape (lot 2)", () => {
+  async function avecTroisProspects() {
+    const repo = createInMemoryProspectRepository();
+    const contacte = await repo.ajouter({ ...uneNouvelleFiche({ nom: "Contacté" }), etape: "contacte" });
+    await repo.ajouter({ ...uneNouvelleFiche({ nom: "Démo réservée" }), etape: "demo_reservee" });
+    const proposition = await repo.ajouter({
+      ...uneNouvelleFiche({ nom: "Proposition" }),
+      etape: "proposition_envoyee",
+    });
+    return { prospects: createProspectService(repo), contacte, proposition };
+  }
+
+  const nombre = (compteurs: { groupe: string; nombre: number }[], groupe: string) =>
+    compteurs.find((c) => c.groupe === groupe)?.nombre;
+
+  test("tableau rend les compteurs par étape et la liste triée", async () => {
+    const { prospects } = await avecTroisProspects();
+    const { compteurs, prospects: liste } = await prospects.tableau();
+    expect(liste.map((p) => p.nom)).toEqual(["Proposition", "Démo réservée", "Contacté"]);
+    expect(nombre(compteurs, "contacte")).toBe(1);
+    expect(nombre(compteurs, "proposition_envoyee")).toBe(1);
+    expect(compteurs).toHaveLength(8);
+  });
+
+  test("passer de « Contacté » à « Démo faite » change sa place et les compteurs", async () => {
+    const { prospects, contacte } = await avecTroisProspects();
+    const resultat = await prospects.changerEtape(contacte.id, { etape: "demo_faite" });
+    expect(resultat).toEqual({
+      statut: "change",
+      prospect: expect.objectContaining({ id: contacte.id, etape: "demo_faite" }),
+    });
+
+    const { compteurs, prospects: liste } = await prospects.tableau();
+    expect(liste.map((p) => p.nom)).toEqual(["Proposition", "Contacté", "Démo réservée"]);
+    expect(nombre(compteurs, "contacte")).toBe(0);
+    expect(nombre(compteurs, "demo_faite")).toBe(1);
+  });
+
+  test("passer à « Gagné » avec une date l'enregistre", async () => {
+    const { prospects, proposition } = await avecTroisProspects();
+    const resultat = await prospects.changerEtape(proposition.id, {
+      etape: "gagne",
+      dateDemarrage: "2027-01-05",
+    });
+    expect(resultat).toEqual({
+      statut: "change",
+      prospect: expect.objectContaining({ etape: "gagne", dateDemarrage: "2027-01-05" }),
+    });
+  });
+
+  test("passer à « Gagné » sans date est refusé et rien ne change", async () => {
+    const { prospects, proposition } = await avecTroisProspects();
+    expect(await prospects.changerEtape(proposition.id, { etape: "gagne" })).toEqual({
+      statut: "invalide",
+      erreurs: { dateDemarrage: "Indique la date de démarrage." },
+    });
+    const { prospects: liste } = await prospects.tableau();
+    expect(liste.find((p) => p.id === proposition.id)?.etape).toBe("proposition_envoyee");
+  });
+
+  test("quitter « Gagné » efface la date de démarrage", async () => {
+    const { prospects, proposition } = await avecTroisProspects();
+    await prospects.changerEtape(proposition.id, { etape: "gagne", dateDemarrage: "2027-01-05" });
+    const resultat = await prospects.changerEtape(proposition.id, { etape: "perdu" });
+    expect(resultat).toEqual({
+      statut: "change",
+      prospect: expect.objectContaining({ etape: "perdu", dateDemarrage: null }),
+    });
+  });
+
+  test("un prospect inconnu est signalé introuvable", async () => {
+    expect(await service().changerEtape(424242, { etape: "contacte" })).toEqual({ statut: "introuvable" });
+  });
+});
 
 describe("couche service : ProspectService.ajouter", () => {
   test("un nom seul crée une fiche « À contacter », à compléter, en saisie manuelle", async () => {

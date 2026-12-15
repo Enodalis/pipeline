@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ResultatAjout } from "@/services/prospect-service";
-import { formaterSiren } from "./prospect-list";
+import { formaterSiren } from "./format";
 
 export type SaisieFormulaire = { nom: string; siren: string };
 export type EtatFormulaire = { statut: "initial" } | (ResultatAjout & { saisie: SaisieFormulaire });

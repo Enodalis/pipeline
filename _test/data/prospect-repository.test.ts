@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   createInMemoryProspectRepository,
   type NouveauProspect,
@@ -88,7 +89,64 @@ describe.each(implementations)("couche données : ProspectRepository %s", (_nom,
     await repo.ajouter({ ...courtage, nom: "Assurances Fictives" });
     expect(await repo.lister()).toHaveLength(2);
   });
+
+  // Lot 2 : fiche complète, mise en sommeil, changement d'étape.
+
+  test("une fiche neuve a ses champs de fiche vides, pas de date de démarrage, et n'est pas en sommeil", async () => {
+    const fiche = await creer().ajouter(courtage);
+    expect(fiche).toMatchObject({ ...champsVides, dateDemarrage: null, enSommeil: false });
+  });
+
+  test("enregistre et relit les champs de fiche et la mise en sommeil fournis", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter({ ...courtage, ...ficheRemplie, enSommeil: true });
+    expect(fiche).toMatchObject({ ...ficheRemplie, enSommeil: true });
+    expect(await repo.lister()).toEqual([fiche]);
+  });
+
+  test("trouverParId rend la fiche, ou null", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter(courtage);
+    expect(await repo.trouverParId(fiche.id)).toEqual(fiche);
+    expect(await repo.trouverParId(fiche.id + 999)).toBeNull();
+  });
+
+  test("changerEtape met à jour l'étape et la date de démarrage, et rend la fiche", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter({ ...courtage, etape: "proposition_envoyee" });
+    const gagnee = await repo.changerEtape(fiche.id, "gagne", "2027-01-05");
+    expect(gagnee).toEqual({ ...fiche, etape: "gagne", dateDemarrage: "2027-01-05" });
+    expect(await repo.trouverParId(fiche.id)).toEqual(gagnee);
+  });
+
+  test("changerEtape sur un identifiant inconnu rend null", async () => {
+    expect(await creer().changerEtape(424242, "contacte", null)).toBeNull();
+  });
 });
+
+const champsVides = {
+  dirigeant: null,
+  telephone: null,
+  email: null,
+  site: null,
+  ville: null,
+  taille: null,
+  ca: null,
+  raison: null,
+  segment: null,
+};
+
+const ficheRemplie = {
+  dirigeant: "Camille Exemple",
+  telephone: "01 00 00 00 00",
+  email: "contact@exemple.fr",
+  site: "exemple.fr",
+  ville: "Rennes",
+  taille: "6 à 9 salariés",
+  ca: 1240000,
+  raison: "Gère des flottes auto d'artisans.",
+  segment: "Courtiers en assurance auto",
+};
 
 describe("couche données : persistance SQLite", () => {
   test("les fiches sont toujours là après fermeture et réouverture de la base", async () => {
@@ -113,5 +171,53 @@ describe("couche données : persistance SQLite", () => {
     const repo = createDefaultProspectRepository();
     aFermer.push(repo);
     expect(existsSync(chemin)).toBe(true);
+  });
+
+  test("un changement d'étape est toujours là après fermeture et réouverture de la base", async () => {
+    const chemin = join(dossierTemporaire(), "pipeline.db");
+    const avant = createSqliteProspectRepository(chemin);
+    let fiche;
+    try {
+      fiche = await avant.ajouter({ ...courtage, etape: "contacte" });
+      await avant.changerEtape(fiche.id, "demo_faite", null);
+    } finally {
+      avant.fermer();
+    }
+
+    const apres = sqliteTemporaire(chemin);
+    expect(await apres.trouverParId(fiche.id)).toMatchObject({ etape: "demo_faite" });
+  });
+
+  test("une base du lot 1 (schéma version 1) est migrée sans perte, avec les nouveaux champs vides", async () => {
+    const chemin = join(dossierTemporaire(), "pipeline.db");
+    const v1 = new DatabaseSync(chemin);
+    v1.exec(`
+      CREATE TABLE prospects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT, siren TEXT, etape TEXT NOT NULL,
+        a_completer INTEGER NOT NULL DEFAULT 0, provenance TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX prospects_siren_unique ON prospects (siren) WHERE siren IS NOT NULL;
+      INSERT INTO prospects (nom, siren, etape, a_completer, provenance)
+        VALUES ('Courtage Exemple', '123456789', 'a_contacter', 1, 'Saisie manuelle');
+      PRAGMA user_version = 1;
+    `);
+    v1.close();
+
+    const repo = sqliteTemporaire(chemin);
+    expect(await repo.lister()).toEqual([
+      {
+        id: 1,
+        nom: "Courtage Exemple",
+        siren: "123456789",
+        etape: "a_contacter",
+        aCompleter: true,
+        provenance: "Saisie manuelle",
+        ...champsVides,
+        dateDemarrage: null,
+        enSommeil: false,
+      },
+    ]);
+    // Le filet de sécurité sur le SIREN survit à la migration.
+    await expect(repo.ajouter(parSiren)).rejects.toThrow();
   });
 });

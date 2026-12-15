@@ -11,7 +11,10 @@ Lis docs/INTENT.md avant tout travail
 CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
-État actuel : lot 1 livré (ajout manuel d'une entreprise par son nom ou son SIREN, liste, base SQLite).
+État actuel : lots 1 et 2 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
+dépliée, changement d'étape, date de démarrage d'un gagné). Schéma de base en version 2 : migrations
+numérotées dans `src/data/sqlite-prospect-repository.ts`, on ajoute une migration, on ne modifie jamais une
+migration livrée.
 Découpage et avancement : `docs/lots.md` et les issues GitHub au label `lot`.
 
 ## Commandes

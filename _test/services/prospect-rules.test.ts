@@ -9,6 +9,23 @@ import {
 } from "@/services/prospect-rules";
 import { unProspect } from "../fixtures/prospect";
 
+describe("règle : les opposés (lot 4)", () => {
+  test("les opposés vont tout en bas de la liste, après les perdus", () => {
+    const liste = trierPourAffichage([
+      unProspect({ nom: "Opposé", oppose: true }),
+      unProspect({ nom: "Perdu", etape: "perdu" }),
+      unProspect({ nom: "À contacter" }),
+    ]);
+    expect(liste.map((p) => p.nom)).toEqual(["À contacter", "Perdu", "Opposé"]);
+  });
+
+  test("les opposés ne comptent dans aucun compteur", () => {
+    const compteurs = compterParEtape([unProspect({ oppose: true }), unProspect()]);
+    expect(compteurs).toHaveLength(8);
+    expect(compteurs.reduce((total, c) => total + c.nombre, 0)).toBe(1);
+  });
+});
+
 describe("règle : trierPourAffichage (lot 2)", () => {
   test("va de Gagné à À contacter, avec en sommeil puis perdus tout en bas", () => {
     const prospects = [

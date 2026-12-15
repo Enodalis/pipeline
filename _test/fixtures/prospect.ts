@@ -27,6 +27,7 @@ export function unProspect(remplacements: Partial<Prospect> = {}): Prospect {
     etatEntreprise: null,
     caAnnee: null,
     verifieLe: null,
+    oppose: false,
     ...remplacements,
   };
 }

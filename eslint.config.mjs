@@ -5,9 +5,10 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Architecture 3 couches : la présentation passe par les services, jamais par la couche données.
+  // Architecture 3 couches : la présentation (l'écran, et la CLI de l'agent) passe par les services, jamais par
+  // la couche données.
   {
-    files: ["src/app/**", "src/components/**"],
+    files: ["src/app/**", "src/components/**", "src/cli/**"],
     rules: {
       "no-restricted-imports": [
         "error",

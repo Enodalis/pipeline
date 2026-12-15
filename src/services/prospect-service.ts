@@ -3,11 +3,15 @@ import type { SourceEntreprises } from "@/data/entreprise-source";
 import type { ProspectRecord, ProspectRepository } from "@/data/prospect-repository";
 import {
   PROVENANCE_SAISIE_MANUELLE,
+  REDUCTION_OPPOSE,
   compterParEtape,
   trierPourAffichage,
   validerAjout,
   validerChangementEtape,
+  validerSaisieAgent,
   type Compteur,
+  type ErreursAgent,
+  type SaisieAgent,
   type EtapeCode,
   type ErreursAjout,
   type ErreursChangementEtape,
@@ -20,7 +24,23 @@ export type Prospect = Omit<ProspectRecord, "etape"> & { etape: EtapeCode };
 export type ResultatAjout =
   | { statut: "cree"; prospect: Prospect }
   | { statut: "invalide"; erreurs: ErreursAjout }
-  | { statut: "doublon"; existant: Prospect };
+  | { statut: "doublon"; existant: Prospect }
+  | { statut: "oppose"; existant: Prospect };
+
+export type { ErreursAgent, SaisieAgent } from "./prospect-rules";
+
+export type ResultatAgent =
+  | { statut: "cree"; prospect: Prospect }
+  | { statut: "doublon"; existant: Prospect }
+  | { statut: "oppose"; prospect: Prospect }
+  | { statut: "invalide"; erreurs: ErreursAgent };
+
+export type ResultatCompletion =
+  | { statut: "complete"; prospect: Prospect }
+  | { statut: "fusionne"; prospect: Prospect; supprime: number }
+  | { statut: "oppose"; prospect: Prospect }
+  | { statut: "invalide"; erreurs: ErreursAgent }
+  | { statut: "introuvable" };
 
 export type ResultatChangementEtape =
   | { statut: "change"; prospect: Prospect }
@@ -52,6 +72,12 @@ export type ProspectService = {
   changerEtape(id: number, saisie: SaisieChangementEtape): Promise<ResultatChangementEtape>;
   /** Interroge la source publique par le SIREN et enregistre l'état et le CA. */
   verifierEntreprise(id: number): Promise<ResultatVerification>;
+  /** L'agent enregistre une entreprise trouvée, ou une entreprise opposée. */
+  ajouterDepuisAgent(saisie: SaisieAgent): Promise<ResultatAgent>;
+  /** Les fiches saisies à la main que l'agent doit compléter. */
+  listerACompleter(): Promise<Prospect[]>;
+  /** L'agent complète une fiche « à compléter » ; si son SIREN est déjà enregistré, il ne reste qu'une fiche. */
+  completer(id: number, saisie: SaisieAgent): Promise<ResultatCompletion>;
 };
 
 function versProspect(fiche: ProspectRecord): Prospect {
@@ -85,7 +111,77 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     return verifiee ? { statut: "verifie", prospect: versProspect(verifiee) } : { statut: "introuvable" };
   }
 
+  /** Vérifie la fiche auprès de la source si elle est branchée ; rend la fiche à jour, ou telle quelle. */
+  async function verifierSiPossible(fiche: ProspectRecord): Promise<ProspectRecord> {
+    if (!fiche.siren || !source) return fiche;
+    const verification = await verifier(fiche, source);
+    return verification.statut === "verifie" ? { ...fiche, ...verification.prospect } : fiche;
+  }
+
   return {
+    async ajouterDepuisAgent(saisie) {
+      const validation = validerSaisieAgent(saisie, { provenanceRequise: true });
+      if (!validation.ok) return { statut: "invalide", erreurs: validation.erreurs };
+      const { nom, siren, provenance, oppose, contact } = validation.valeurs;
+      const existant = await repo.trouverParSiren(siren);
+
+      if (oppose) {
+        // Un opposé déjà enregistré est réduit ; sinon on garde seulement son nom et son SIREN.
+        const fiche = existant
+          ? await repo.mettreAJour(existant.id, REDUCTION_OPPOSE)
+          : await repo.ajouter({ nom, siren, etape: "a_contacter", aCompleter: false, provenance: provenance!, oppose: true });
+        return { statut: "oppose", prospect: versProspect(fiche!) };
+      }
+      if (existant) return { statut: "doublon", existant: versProspect(existant) };
+
+      const fiche = await repo.ajouter({
+        nom,
+        siren,
+        etape: "a_contacter",
+        aCompleter: false,
+        provenance: provenance!,
+        ...contact,
+      });
+      return { statut: "cree", prospect: versProspect(await verifierSiPossible(fiche)) };
+    },
+
+    async listerACompleter() {
+      return (await repo.lister()).filter((f) => f.aCompleter && !f.oppose).map(versProspect);
+    },
+
+    async completer(id, saisie) {
+      const fiche = await repo.trouverParId(id);
+      if (!fiche) return { statut: "introuvable" };
+      const validation = validerSaisieAgent(saisie, { provenanceRequise: false });
+      if (!validation.ok) return { statut: "invalide", erreurs: validation.erreurs };
+      const { nom, siren, oppose, contact } = validation.valeurs;
+
+      // Le SIREN trouvé appartient déjà à une autre fiche : on garde celle-là, qui porte l'avancement.
+      const autre = await repo.trouverParSiren(siren);
+      if (autre && autre.id !== id) {
+        let gardee: ProspectRecord | null;
+        if (oppose) {
+          gardee = await repo.mettreAJour(autre.id, REDUCTION_OPPOSE);
+        } else {
+          const champsVides = Object.fromEntries(
+            Object.entries(contact).filter(([champ]) => autre[champ as keyof typeof contact] === null),
+          );
+          gardee = await repo.mettreAJour(autre.id, { ...champsVides, aCompleter: false });
+        }
+        await repo.supprimer(id);
+        return oppose
+          ? { statut: "oppose", prospect: versProspect(gardee!) }
+          : { statut: "fusionne", prospect: versProspect(gardee!), supprime: id };
+      }
+
+      if (oppose) {
+        const reduite = await repo.mettreAJour(id, { ...REDUCTION_OPPOSE, nom, siren });
+        return { statut: "oppose", prospect: versProspect(reduite!) };
+      }
+      const completee = await repo.mettreAJour(id, { nom, siren, ...contact, aCompleter: false });
+      return { statut: "complete", prospect: versProspect(await verifierSiPossible(completee!)) };
+    },
+
     async verifierEntreprise(id) {
       const fiche = await repo.trouverParId(id);
       if (!fiche) return { statut: "introuvable" };
@@ -103,6 +199,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
 
       if (siren !== null) {
         const existant = await repo.trouverParSiren(siren);
+        if (existant?.oppose) return { statut: "oppose", existant: versProspect(existant) };
         if (existant) return { statut: "doublon", existant: versProspect(existant) };
       }
 

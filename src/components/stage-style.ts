@@ -11,4 +11,5 @@ export const PASTILLE: Record<GroupeAffichage, string> = {
   a_contacter: "bg-stage-1",
   en_sommeil: "border-[1.5px] border-stage-off",
   perdu: "bg-stage-off",
+  oppose: "bg-destructive",
 };

@@ -11,8 +11,9 @@ Lis docs/INTENT.md avant tout travail
 CRM de prospection local et mono-utilisateur pour Enodalis. **`docs/INTENT.md` fait foi** : périmètre, étapes du
 pipeline, règles de relance, critères d'acceptation et hors-périmètre. Le lire avant toute fonctionnalité.
 
-État actuel : lots 1 à 3 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
-dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la source publique).
+État actuel : lots 1 à 4 livrés (ajout manuel par nom ou SIREN ; compteurs par étape, liste triée, fiche
+dépliée, changement d'étape, date de démarrage d'un gagné ; état et CA vérifiés auprès de la source publique ;
+entrée de l'agent par la CLI, fiches à compléter, opposés).
 Schéma de base versionné : migrations numérotées dans `src/data/sqlite-prospect-repository.ts`, avec la table
 `COLONNES` (champ ↔ colonne) ; on ajoute une migration et ses colonnes, on ne modifie jamais une migration livrée.
 
@@ -34,6 +35,26 @@ pnpm test:watch
 pnpm test _test/data/prospect-repository.test.ts  # un seul fichier
 pnpm test -t "un dépôt neuf est vide"             # par nom de test
 ```
+
+## Accès de l'agent : la CLI `pnpm --silent crm`
+
+L'agent n'utilise pas l'écran : il passe par `src/cli/` (lancée par `tsx`), qui appelle les mêmes services que
+l'écran. Elle marche **sans que le serveur tourne**, sur la même base (`PIPELINE_DB_PATH` respectée), et répond en
+JSON. Toujours `--silent` : sans lui, pnpm écrit une ligne avant le JSON. Code de sortie 1 si la saisie est
+invalide, la fiche introuvable ou la commande inconnue.
+
+```bash
+pnpm --silent crm ajouter '{"nom":"…","siren":"…","provenance":"…","dirigeant":"…","telephone":"…","email":"…",
+  "site":"…","ville":"…","taille":"…","raison":"…","segment":"…"}'   # nom, siren, provenance obligatoires
+pnpm --silent crm ajouter '{"nom":"…","siren":"…","provenance":"…","oppose":true}'  # opposé : nom et SIREN seuls
+pnpm --silent crm a-completer                        # les fiches saisies à la main, à compléter
+pnpm --silent crm completer <id> '{"nom":"…","siren":"…", …}'  # si le SIREN existe déjà : une seule fiche reste
+pnpm --silent crm lister
+pnpm --silent crm aide
+```
+
+Le nom `pipeline` est pris par une commande intégrée de pnpm 12 : le script s'appelle `crm`. Le CA ne se
+transmet pas : il vient de la source publique, interrogée à chaque ajout avec SIREN.
 
 Tests à part, dans `_test/`, qui reprend l'arborescence de `src/` : `src/services/prospect-service.ts` →
 `_test/services/prospect-service.test.ts` ; un fichier par thème garde le nom du module testé :

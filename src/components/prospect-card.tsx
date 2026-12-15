@@ -61,13 +61,13 @@ export function ProspectCard({
   const [verificationEnCours, demarrerVerification] = useTransition();
   const lancee = useRef(false);
   useEffect(() => {
-    if (!verifier || !prospectRecu.siren || prospectRecu.verifieLe || lancee.current) return;
+    if (!verifier || !prospectRecu.siren || prospectRecu.verifieLe || prospectRecu.oppose || lancee.current) return;
     lancee.current = true;
     demarrerVerification(async () => {
       const resultat = await verifier(prospectRecu.id);
       setVerification(resultat);
     });
-  }, [verifier, prospectRecu.id, prospectRecu.siren, prospectRecu.verifieLe]);
+  }, [verifier, prospectRecu.id, prospectRecu.siren, prospectRecu.verifieLe, prospectRecu.oppose]);
 
   const prospect: Prospect =
     verification?.statut === "verifie" && !prospectRecu.verifieLe
@@ -90,6 +90,21 @@ export function ProspectCard({
   const id = useId();
   const erreurs = etat.statut === "invalide" ? etat.erreurs : {};
 
+  // Un opposé n'a que son nom et son SIREN : rien à contacter, rien à faire avancer (lot 4).
+  if (prospect.oppose) {
+    return (
+      <div className="grid gap-3 border-t bg-background px-4 py-4">
+        <p className="text-sm font-medium text-destructive">
+          Opposé à la prospection commerciale : ne jamais le contacter ni le relancer.
+        </p>
+        <dl>
+          <dt className="text-xs text-muted-foreground">SIREN</dt>
+          <dd className="font-mono text-sm">{prospect.siren ? formaterSiren(prospect.siren) : "—"}</dd>
+        </dl>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-5 border-t bg-background px-4 py-4">
       {prospect.etape === "gagne" && prospect.dateDemarrage && (
@@ -111,7 +126,7 @@ export function ProspectCard({
         {champs(prospect).map(([terme, valeur, chiffre]) => (
           <div key={terme} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{terme}</dt>
-            <dd className={cn("wrap-anywhere",chiffre && valeur && "font-mono text-sm")}>{valeur ?? "—"}</dd>
+            <dd className={cn("wrap-anywhere", chiffre && valeur && "font-mono text-sm")}>{valeur ?? "—"}</dd>
           </div>
         ))}
         <div className="col-span-full">

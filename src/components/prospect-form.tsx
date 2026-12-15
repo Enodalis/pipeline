@@ -24,6 +24,8 @@ function message(etat: EtatFormulaire): string | null {
         : `SIREN ${formaterSiren(etat.prospect.siren ?? "")} ajouté.`;
     case "doublon":
       return `Ce SIREN est déjà enregistré : ${etat.existant.nom ?? formaterSiren(etat.existant.siren ?? "")}.`;
+    case "oppose":
+      return `${etat.existant.nom ?? `Le SIREN ${formaterSiren(etat.existant.siren ?? "")}`} s'est opposé à la prospection commerciale : il ne peut pas être ajouté.`;
     default:
       return null;
   }

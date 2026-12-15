@@ -26,6 +26,8 @@ export type ProspectRecord = {
   /** Date de démarrage d'un prospect gagné, au format AAAA-MM-JJ. */
   dateDemarrage: string | null;
   enSommeil: boolean;
+  /** Opposé à la prospection commerciale : réduit à son nom et son SIREN, jamais contacté (lot 4). */
+  oppose: boolean;
 } & ChampsFiche &
   Verification;
 
@@ -40,7 +42,10 @@ export type Verification = {
 
 /** Une nouvelle fiche : les champs de fiche, la date et la mise en sommeil sont facultatifs. */
 export type NouveauProspect = Pick<ProspectRecord, "nom" | "siren" | "etape" | "aCompleter" | "provenance"> &
-  Partial<ChampsFiche & Pick<ProspectRecord, "dateDemarrage" | "enSommeil">>;
+  Partial<ChampsFiche & Pick<ProspectRecord, "dateDemarrage" | "enSommeil" | "oppose">>;
+
+/** Les champs modifiables d'une fiche. */
+export type ModificationProspect = Partial<Omit<ProspectRecord, "id">>;
 
 export interface ProspectRepository {
   /** Enregistre une fiche. Rejette si le SIREN est déjà enregistré (filet de sécurité). */
@@ -54,6 +59,10 @@ export interface ProspectRepository {
     id: number,
     verification: Pick<ProspectRecord, "ca"> & Verification,
   ): Promise<ProspectRecord | null>;
+  /** Modifie les champs donnés. Rend la fiche à jour, ou null si l'identifiant est inconnu. Rejette un SIREN déjà pris. */
+  mettreAJour(id: number, champs: ModificationProspect): Promise<ProspectRecord | null>;
+  /** Supprime une fiche. Rend faux si l'identifiant est inconnu. */
+  supprimer(id: number): Promise<boolean>;
   /** Toutes les fiches, la plus récente en tête. */
   lister(): Promise<ProspectRecord[]>;
 }
@@ -81,6 +90,7 @@ export function completerFiche(id: number, prospect: NouveauProspect): ProspectR
     etatEntreprise: null,
     caAnnee: null,
     verifieLe: null,
+    oppose: prospect.oppose ?? false,
   };
 }
 
@@ -117,6 +127,19 @@ export function createInMemoryProspectRepository(): ProspectRepository {
     },
     async enregistrerVerification(id, verification) {
       return modifier(id, verification);
+    },
+    async mettreAJour(id, champs) {
+      const siren = champs.siren;
+      if (siren && fiches.some((f) => f.siren === siren && f.id !== id)) {
+        throw new Error(`SIREN déjà enregistré : ${siren}`);
+      }
+      return modifier(id, champs);
+    },
+    async supprimer(id) {
+      const index = fiches.findIndex((f) => f.id === id);
+      if (index === -1) return false;
+      fiches.splice(index, 1);
+      return true;
     },
     async lister() {
       return fiches.map((f) => ({ ...f })).reverse();

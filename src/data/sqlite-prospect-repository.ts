@@ -46,6 +46,8 @@ const MIGRATIONS = [
   `ALTER TABLE prospects ADD COLUMN etat_entreprise TEXT;
    ALTER TABLE prospects ADD COLUMN ca_annee INTEGER;
    ALTER TABLE prospects ADD COLUMN verifie_le TEXT;`,
+  // 4 · lot 4 : la marque « opposé » à la prospection commerciale.
+  `ALTER TABLE prospects ADD COLUMN oppose INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 function migrer(db: DatabaseSync) {
@@ -86,10 +88,11 @@ const COLONNES = {
   etatEntreprise: "etat_entreprise",
   caAnnee: "ca_annee",
   verifieLe: "verifie_le",
+  oppose: "oppose",
 } as const satisfies Record<Champ, string>;
 
 /** Les champs booléens, stockés 0 ou 1. */
-const BOOLEENS = new Set<Champ>(["aCompleter", "enSommeil"]);
+const BOOLEENS = new Set<Champ>(["aCompleter", "enSommeil", "oppose"]);
 
 const CHAMPS = Object.keys(COLONNES) as Champ[];
 
@@ -127,6 +130,7 @@ export function createSqliteProspectRepository(chemin: string): SqliteProspectRe
   const parSiren = db.prepare("SELECT * FROM prospects WHERE siren = ?");
   const parId = db.prepare("SELECT * FROM prospects WHERE id = ?");
   const toutes = db.prepare("SELECT * FROM prospects ORDER BY id DESC");
+  const supprimerParId = db.prepare("DELETE FROM prospects WHERE id = ?");
 
   /** Modifie les champs donnés d'une fiche ; null si l'identifiant est inconnu. */
   function modifier(id: number, champs: Partial<Omit<ProspectRecord, "id">>): ProspectRecord | null {
@@ -160,6 +164,12 @@ export function createSqliteProspectRepository(chemin: string): SqliteProspectRe
     },
     async enregistrerVerification(id, verification) {
       return modifier(id, verification);
+    },
+    async mettreAJour(id, champs) {
+      return modifier(id, champs);
+    },
+    async supprimer(id) {
+      return Number(supprimerParId.run(id).changes) > 0;
     },
     async lister() {
       return (toutes.all() as Ligne[]).map(versFiche);

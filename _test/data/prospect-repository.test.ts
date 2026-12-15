@@ -152,6 +152,38 @@ describe.each(implementations)("couche données : ProspectRepository %s", (_nom,
       }),
     ).toBeNull();
   });
+
+  // Lot 4 : mises à jour par l'agent, opposés, fusion.
+
+  test("une fiche neuve n'est pas opposée, sauf si on le précise", async () => {
+    const repo = creer();
+    expect(await repo.ajouter(courtage)).toMatchObject({ oppose: false });
+    expect(await repo.ajouter({ ...parSiren, oppose: true })).toMatchObject({ oppose: true });
+  });
+
+  test("mettreAJour modifie les champs donnés et laisse les autres", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter({ ...courtage, ...ficheRemplie });
+    const modifiee = await repo.mettreAJour(fiche.id, { siren: "123456789", aCompleter: false, dirigeant: null });
+    expect(modifiee).toEqual({ ...fiche, siren: "123456789", aCompleter: false, dirigeant: null });
+    expect(await repo.trouverParId(fiche.id)).toEqual(modifiee);
+    expect(await repo.mettreAJour(424242, { nom: "Personne" })).toBeNull();
+  });
+
+  test("mettreAJour refuse de donner à une fiche le SIREN d'une autre (filet de sécurité)", async () => {
+    const repo = creer();
+    await repo.ajouter(parSiren);
+    const autre = await repo.ajouter(courtage);
+    await expect(repo.mettreAJour(autre.id, { siren: "123456789" })).rejects.toThrow();
+  });
+
+  test("supprimer retire la fiche ; supprimer un identifiant inconnu rend faux", async () => {
+    const repo = creer();
+    const fiche = await repo.ajouter(courtage);
+    expect(await repo.supprimer(fiche.id)).toBe(true);
+    expect(await repo.lister()).toEqual([]);
+    expect(await repo.supprimer(fiche.id)).toBe(false);
+  });
 });
 
 /** Les champs d'une fiche tels qu'une base migrée depuis le lot 1 doit les rendre (hors champs du lot 1). */
@@ -170,6 +202,7 @@ const champsAjoutesParMigration = {
   etatEntreprise: null,
   caAnnee: null,
   verifieLe: null,
+  oppose: false,
 };
 
 const champsVides = {

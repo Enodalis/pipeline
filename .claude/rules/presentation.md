@@ -2,13 +2,17 @@
 paths:
   - "src/app/**"
   - "src/components/**"
+  - "src/cli/**"
   - "_test/app/**"
   - "_test/components/**"
+  - "_test/cli/**"
 ---
 
 # Couche présentation
 
-Routes Next (`src/app/`) et composants (`src/components/`).
+Routes Next (`src/app/`), composants (`src/components/`) et CLI de l'agent (`src/cli/`). La CLI est une
+seconde porte d'entrée : elle suit les mêmes règles d'accès (services seulement) ; les règles de style
+ci-dessous ne concernent que l'écran.
 
 ## Règles
 

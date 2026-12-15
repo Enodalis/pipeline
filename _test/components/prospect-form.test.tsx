@@ -77,4 +77,18 @@ describe("couche présentation : ProspectForm", () => {
     ouvrirEtEnvoyer(action, { nom: "Courtage Exemple" });
     expect(await screen.findByText("Courtage Exemple ajoutée.")).toBeDefined();
   });
+
+  test("refuse un SIREN marqué « opposé », avec un message clair (lot 4)", async () => {
+    const action = async (): Promise<EtatFormulaire> => ({
+      statut: "oppose",
+      existant: unProspect({ id: 1, siren: "123456789", oppose: true }),
+      saisie: { nom: "", siren: "123456789" },
+    });
+    ouvrirEtEnvoyer(action, { siren: "123456789" });
+    expect(
+      await screen.findByText(
+        "Courtage Exemple s'est opposé à la prospection commerciale : il ne peut pas être ajouté.",
+      ),
+    ).toBeDefined();
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ETAPES, normaliserSiren, validerAjout } from "./prospect-rules";
+import { ETAPES, normaliserSiren, validerAjout } from "@/services/prospect-rules";
 
 describe("règle : normaliserSiren", () => {
   test("retire les espaces, y compris insécables", () => {

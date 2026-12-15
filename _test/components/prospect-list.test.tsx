@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { Prospect } from "@/services/prospect-service";
-import { ProspectList } from "./prospect-list";
+import { ProspectList } from "@/components/prospect-list";
 
 afterEach(cleanup);
 

@@ -6,11 +6,11 @@ import {
   createInMemoryProspectRepository,
   type NouveauProspect,
   type ProspectRepository,
-} from "./prospect-repository";
+} from "@/data/prospect-repository";
 import {
   createDefaultProspectRepository,
   createSqliteProspectRepository,
-} from "./sqlite-prospect-repository";
+} from "@/data/sqlite-prospect-repository";
 
 // Données inventées : le dépôt est public, aucune donnée réelle de prospect.
 const courtage: NouveauProspect = {

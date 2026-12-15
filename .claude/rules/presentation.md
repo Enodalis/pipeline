@@ -2,6 +2,8 @@
 paths:
   - "src/app/**"
   - "src/components/**"
+  - "_test/app/**"
+  - "_test/components/**"
 ---
 
 # Couche présentation

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createInMemoryProspectRepository } from "@/data/prospect-repository";
-import { createProspectService } from "./prospect-service";
+import { createProspectService } from "@/services/prospect-service";
 
 function service() {
   return createProspectService(createInMemoryProspectRepository());

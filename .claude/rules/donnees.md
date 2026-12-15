@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/data/**"
+  - "_test/data/**"
 ---
 
 # Couche données

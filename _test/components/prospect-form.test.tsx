@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ProspectForm, type ActionAjout, type EtatFormulaire } from "./prospect-form";
+import { ProspectForm, type ActionAjout, type EtatFormulaire } from "@/components/prospect-form";
 
 afterEach(cleanup);
 

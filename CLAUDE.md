@@ -23,11 +23,16 @@ pnpm build
 pnpm lint     # ESLint 10, flat config (eslint-config-next core-web-vitals + typescript)
 pnpm test     # Vitest 5, passage unique (vitest run)
 pnpm test:watch
-pnpm test src/data/prospect-repository.test.ts  # un seul fichier
-pnpm test -t "un dépôt neuf est vide"           # par nom de test
+pnpm test _test/data/prospect-repository.test.ts  # un seul fichier
+pnpm test -t "un dépôt neuf est vide"             # par nom de test
 ```
 
-Tests colocalisés (`src/**/*.test.{ts,tsx}`), environnement `node` par défaut. Un test de composant passe en
+Tests à part, dans `_test/`, qui reprend l'arborescence de `src/` : `src/services/prospect-service.ts` →
+`_test/services/prospect-service.test.ts`. Ils importent le code par l'alias `@/`. Vitest ne lance que
+`_test/**/*.test.{ts,tsx}` : un test posé dans `src/` ne tournerait pas. Deux contrôles (doivent ne rien afficher) :
+`git ls-files "src/**/*.test.*"` (aucun test dans `src/`), et
+`for t in $(git ls-files "_test/**/*.test.*"); do s="src/${t#_test/}"; s="${s/.test./.}"; [ -f "$s" ] || echo "test orphelin : $t"; done`.
+Environnement `node` par défaut. Un test de composant passe en
 jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` sont résolus par l'option native
 `resolve.tsconfigPaths` de Vite 8 (pas de plugin `vite-tsconfig-paths`). jsdom 31 exige Node 24.15 ou plus.
 

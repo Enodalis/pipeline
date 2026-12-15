@@ -47,6 +47,11 @@ jsdom avec `// @vitest-environment jsdom` en tête de fichier. Les alias `@/*` s
 - `next.config.ts` active `cacheComponents` et `partialPrefetching` : la lecture de données dynamiques (la base
   locale) doit suivre les règles de Cache Components (Suspense, `"use cache"`). Vérifier dans la doc embarquée.
 - Tailwind passe par le loader Turbopack `@tailwindcss/turbopack` déclaré dans `next.config.ts`, pas par PostCSS.
+- UI : shadcn (preset `base-nova`, sur **Base UI**, pas Radix ; composants dans `src/components/ui/`, ajout par
+  `pnpm dlx shadcn@latest add <nom>`). Thème = design system Enodalis (option 1 de `design-options.html`) dans
+  `src/app/globals.css` : jetons shadcn plus `relance`, `won`, `stage-1`…`stage-5` (étapes, du plus clair au plus
+  avancé), `stage-off`. Polices dans `layout.tsx` : Space Grotesk (titres), Instrument Sans (texte), IBM Plex Mono
+  (`font-mono`, pour SIREN, dates, CA). Un `Select` Base UI affiche la valeur brute si on ne lui passe pas `items`.
 - `pnpm-workspace.yaml` bloque les scripts d'installation de `sharp` et `unrs-resolver` (`allowBuilds`). Un
   module natif ajouté plus tard (ex. un driver SQLite) devra y être autorisé.
 - Fins de ligne forcées en LF par `.gitattributes`.

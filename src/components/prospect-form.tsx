@@ -68,7 +68,19 @@ function FormulaireAjout({ action, fermer }: { action: ActionAjout; fermer: () =
         <form action={envoyer} className="grid gap-4 sm:grid-cols-2" noValidate>
           <div className="grid content-start gap-1.5">
             <Label htmlFor={`${id}-nom`}>Nom de l&apos;entreprise</Label>
-            <Input id={`${id}-nom`} name="nom" defaultValue={valeurs.nom} autoComplete="off" />
+            <Input
+              id={`${id}-nom`}
+              name="nom"
+              defaultValue={valeurs.nom}
+              autoComplete="off"
+              aria-invalid={erreurs.nom ? true : undefined}
+              aria-describedby={erreurs.nom ? `${id}-nom-erreur` : undefined}
+            />
+            {erreurs.nom && (
+              <p id={`${id}-nom-erreur`} className="text-xs text-destructive">
+                {erreurs.nom}
+              </p>
+            )}
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor={`${id}-siren`}>SIREN</Label>

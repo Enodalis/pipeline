@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createInMemoryProspectRepository } from "@/data/prospect-repository";
 import { createProspectService } from "@/services/prospect-service";
 import { uneNouvelleFiche } from "../fixtures/prospect";
@@ -197,5 +197,31 @@ describe("couche service : ProspectService.ajouter", () => {
     await prospects.ajouter({ nom: "Courtage Exemple" });
     await prospects.ajouter({ nom: "Courtage Exemple" });
     expect(await prospects.lister()).toHaveLength(2);
+  });
+});
+
+describe("couche service : un identifiant invalide (#26)", () => {
+  /** Un dépôt qui compte ses lectures par identifiant : un identifiant invalide ne doit pas l'atteindre. */
+  function depotEspion() {
+    const repo = createInMemoryProspectRepository();
+    const trouverParId = vi.fn(repo.trouverParId);
+    return { repo: { ...repo, trouverParId }, trouverParId };
+  }
+
+  // Ce qu'une Server Action forgée peut envoyer : NaN (Number d'un champ absent), une chaîne, zéro, un décimal.
+  const invalides = [Number.NaN, "3" as unknown as number, 0, -1, 1.5];
+
+  test.each(invalides)("relance, vérification, changement d'étape et complétion rendent « introuvable » pour %s", async (id) => {
+    const { repo, trouverParId } = depotEspion();
+    const prospects = createProspectService(repo);
+    expect(await prospects.relance(id)).toEqual({ statut: "introuvable" });
+    expect(await prospects.verifierEntreprise(id)).toEqual({ statut: "introuvable" });
+    expect(await prospects.changerEtape(id, { etape: "contacte", dateDemarrage: null })).toEqual({
+      statut: "introuvable",
+    });
+    expect(
+      await prospects.completer(id, { nom: "Courtage Exemple", siren: "123456789", provenance: "Annuaire fictif" }),
+    ).toEqual({ statut: "introuvable" });
+    expect(trouverParId).not.toHaveBeenCalled();
   });
 });

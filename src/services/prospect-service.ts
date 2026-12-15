@@ -16,6 +16,7 @@ import {
   REDUCTION_OPPOSE,
   compterParEtape,
   estEtape,
+  estIdentifiant,
   trierPourAffichage,
   validerAjout,
   validerChangementEtape,
@@ -127,6 +128,10 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
   async function chargerReglages() {
     reglages = (await dependances.reglages?.lire()) ?? REGLAGES_PAR_DEFAUT;
   }
+  /** La fiche à cet identifiant ; un identifiant invalide (NaN, chaîne, décimal…) n'atteint pas le dépôt (#26). */
+  async function ficheParId(id: number) {
+    return estIdentifiant(id) ? repo.trouverParId(id) : null;
+  }
   /** La date du jour si elle est fournie ; sans elle, pas de calcul de relance. */
   const jour = (): string | null => dependances.aujourdhui?.() ?? null;
   const aujourdhui =
@@ -207,7 +212,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     },
 
     async relance(id) {
-      const fiche = await repo.trouverParId(id);
+      const fiche = await ficheParId(id);
       if (!fiche) return { statut: "introuvable" };
       if (prochaineRelance(fiche, reglages) === null) {
         return { statut: "impossible", raison: "Ce prospect n'a pas de relance prévue." };
@@ -270,7 +275,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     },
 
     async completer(id, saisie) {
-      const fiche = await repo.trouverParId(id);
+      const fiche = await ficheParId(id);
       if (!fiche) return { statut: "introuvable" };
       // Seule une fiche saisie à la main, pas encore complétée, se complète : ni un prospect suivi, ni un opposé.
       if (fiche.oppose) return { statut: "impossible", raison: "Ce prospect est opposé : il ne se complète pas." };
@@ -311,7 +316,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
     },
 
     async verifierEntreprise(id) {
-      const fiche = await repo.trouverParId(id);
+      const fiche = await ficheParId(id);
       if (!fiche) return { statut: "introuvable" };
       if (!fiche.siren) return { statut: "sans-siren" };
       if (!source) return { statut: "indisponible", prospect: versProspect(fiche) };
@@ -367,7 +372,7 @@ export function createProspectService(repo: ProspectRepository, dependances: Dep
         return { statut: "invalide", erreurs: validation.erreurs };
       }
       const { etape, dateDemarrage } = validation.valeurs;
-      const actuelle = await repo.trouverParId(id);
+      const actuelle = await ficheParId(id);
       if (!actuelle) return { statut: "introuvable" };
       // Rester dans la même étape n'est pas un changement : seule la date de démarrage d'un gagné se corrige.
       if (etape === actuelle.etape) {

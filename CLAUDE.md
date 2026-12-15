@@ -77,6 +77,9 @@ fichiers `example-*` sont des exemples vides du patron, à remplacer par le vrai
   sans passer par l'écran (y compris lister les prospects à relancer et enregistrer une relance faite). Le moyen
   d'accès de l'agent (API HTTP de Next, qui exige que le serveur tourne, ou accès direct à la couche données
   par CLI/MCP) n'est pas encore tranché.
+- **Saisie manuelle par nom ou SIREN** : l'écran crée une fiche « à compléter » (une marque, pas une étape) ;
+  l'agent la complète à sa prochaine session. L'app ne lance jamais l'agent et n'appelle aucune IA ni service
+  payant. Dédoublonnage et refus des « opposés » à la saisie si SIREN, sinon par l'agent au moment de compléter.
 - **Règles métier testées** : calcul des relances, mise en sommeil, traitement des prospects « opposés ». Elles
   doivent rester des fonctions pures, indépendantes de la base et de Next, pour être testables seules.
 - Le SIREN est la clé de dédoublonnage et sert à interroger la source publique officielle des entreprises

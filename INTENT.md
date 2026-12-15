@@ -30,6 +30,16 @@ Un prospect qui s'est opposé à la prospection commerciale (mention publique du
 est enregistré avec la marque « opposé », réduit à son nom et son SIREN, et n'est jamais contacté ni relancé.
 Il sert à ce que l'agent ne le réévalue pas à chaque recherche.
 
+Je peux aussi ajouter moi-même une entreprise depuis l'écran, en ne donnant que son nom ou son SIREN.
+La fiche est créée à l'étape « À contacter » avec la marque « à compléter », et l'endroit où elle a été trouvée
+vaut « Saisie manuelle ». « À compléter » n'est pas une étape : c'est une marque, comme « À relancer ».
+L'app ne lance pas l'agent : à sa prochaine session, l'agent lit les fiches à compléter, fait sa recherche
+et les complète, puis retire la marque. Tant qu'elle porte cette marque, une fiche ne reçoit pas de relance.
+Si un SIREN saisi est déjà enregistré, aucune fiche n'est créée ; s'il est marqué « opposé », la saisie est refusée.
+Une fiche saisie par son seul nom ne peut pas être dédoublonnée à la saisie : quand l'agent trouve son SIREN,
+il vérifie qu'il n'est pas déjà enregistré et fusionne les deux fiches s'il l'est ; s'il découvre
+que l'entreprise est opposée, la fiche est réduite à son nom et son SIREN comme tout prospect opposé.
+
 L'écran : une interface web locale, ouverte sur le PC, un seul écran, simple.
 En haut, les chiffres : le nombre de prospects à chaque étape.
 Dessous, la liste complète, triée de l'étape la plus avancée à la moins avancée
@@ -41,13 +51,15 @@ La fiche complète d'un prospect s'ouvre dans ce même écran.
 L'application tourne en local sur le PC.
 Les données vivent dans une base légère sur le PC, sauvegardée sur le NAS.
 Un agent peut ajouter, lire et mettre à jour les prospects sans passer par l'écran,
-y compris lire la liste des prospects à relancer et enregistrer une relance faite.
+y compris lire la liste des prospects à relancer et enregistrer une relance faite,
+et lire la liste des fiches à compléter pour les compléter.
 Seule la couche données parle à la base.
 Les règles de relance, de mise en sommeil et de traitement des prospects opposés ont des tests.
 
 ## Contraintes
 Un seul utilisateur.
-Le CRM ne recherche pas les prospects lui-même : il les reçoit de l'agent.
+Le CRM ne recherche pas les prospects lui-même : il les reçoit de l'agent, ou de moi par un nom ou un SIREN
+que l'agent complète ensuite. L'app n'appelle aucune IA ni aucun service payant.
 L'état et le CA d'une entreprise viennent de la source publique officielle des entreprises, à partir du SIREN.
 Le CA n'est publié que pour une partie des entreprises : son absence est un cas normal.
 Plus tard, quand un agent enverra les relances, chaque lot de messages sera soumis à ma validation avant envoi.
@@ -66,6 +78,15 @@ Entrée et données
 - Après redémarrage du PC, mes prospects sont toujours là.
 - À partir du SIREN, la fiche affiche l'état de l'entreprise (active ou fermée) et son CA ; un CA non publié laisse la case vide, sans erreur.
 - Un prospect marqué « opposé » ne garde que son nom et son SIREN, et ne reçoit jamais l'étiquette « À relancer ».
+
+Saisie manuelle
+- Depuis l'écran, j'ajoute une entreprise avec seulement son nom ou seulement son SIREN ; sans l'un ni l'autre, l'ajout est refusé.
+- La fiche apparaît à « À contacter » avec la marque « à compléter » et la provenance « Saisie manuelle ».
+- Un SIREN saisi déjà enregistré ne crée pas de doublon ; un SIREN marqué « opposé » est refusé.
+- Avec un SIREN saisi, la fiche affiche l'état de l'entreprise et son CA sans attendre l'agent.
+- Un agent lit la liste des fiches à compléter, les complète et retire la marque, sans passer par l'écran.
+- Quand l'agent trouve pour une fiche saisie par son nom un SIREN déjà enregistré, il ne reste qu'une fiche.
+- Une fiche à compléter ne reçoit pas l'étiquette « À relancer ».
 
 Écran
 - En haut de l'écran, je vois le nombre de prospects à chaque étape.

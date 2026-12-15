@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline : trois design systems</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Cadre neutre de la page de comparaison ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #D9D9D7;
+  color: #2A2A2A;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.intro { max-width: 72ch; padding: 32px 32px 8px; }
+.intro h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; }
+.intro p { margin: 0; color: #555; }
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 16px;
+  padding: 24px 32px 48px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .intro, .columns { padding-left: 12px; padding-right: 12px; }
+  .columns { grid-template-columns: 1fr; }
+}
+
+/* ---------- Système commun, piloté par variables ---------- */
+.theme {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  padding: var(--pad-col);
+  border-radius: 4px;
+  min-width: 0;
+}
+.theme .sys-head { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.theme .sys-name {
+  margin: 0;
+  font-family: var(--f-head);
+  font-weight: var(--w-head);
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: var(--ls-head);
+  font-stretch: var(--stretch-head, 100%);
+}
+.theme .sys-pitch { margin: 8px 0 0; color: var(--muted); max-width: 52ch; }
+
+.theme .block { margin-top: 32px; }
+.theme .block-title {
+  margin: 0 0 12px;
+  font-family: var(--f-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Couleurs */
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.swatch { margin: 0; font-size: 12px; line-height: 1.3; }
+.swatch .chip {
+  height: 44px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(0,0,0,.08);
+  margin-bottom: 6px;
+}
+.swatch b { display: block; font-weight: 600; }
+.swatch code { font-family: var(--f-data); color: var(--muted); font-size: 11.5px; }
+
+.stages { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+
+/* Badges d'étape */
+.stage {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 9px;
+  border-radius: var(--r-badge);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  background: var(--badge-bg); color: var(--ink);
+  border: 1px solid var(--badge-line);
+}
+.stage::before {
+  content: ""; width: 8px; height: 8px; border-radius: var(--r-dot);
+  background: var(--dot);
+}
+.stage[data-s="1"] { --dot: var(--s1); }
+.stage[data-s="2"] { --dot: var(--s2); }
+.stage[data-s="3"] { --dot: var(--s3); }
+.stage[data-s="4"] { --dot: var(--s4); }
+.stage[data-s="5"] { --dot: var(--s5); }
+.stage[data-s="won"] { --dot: var(--won); }
+.stage[data-s="lost"] { --dot: var(--off); color: var(--muted); }
+.stage[data-s="sleep"] { --dot: transparent; color: var(--muted); }
+.stage[data-s="sleep"]::before { border: 1.5px solid var(--off); }
+.stage[data-s="opposed"] { --dot: var(--danger); color: var(--danger); background: transparent; border-color: var(--danger); }
+
+.relance {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 9px;
+  border-radius: var(--r-badge);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  background: var(--relance-bg); color: var(--relance-ink);
+}
+
+/* Typographie */
+.type-specimen { display: grid; gap: 10px; }
+.type-row { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: baseline; }
+.type-row small { font-size: 11.5px; color: var(--muted); font-family: var(--f-data); }
+.t-display { font-family: var(--f-head); font-weight: var(--w-head); font-size: 34px; line-height: 1.05; letter-spacing: var(--ls-head); font-stretch: var(--stretch-head, 100%); }
+.t-title { font-family: var(--f-head); font-weight: var(--w-head); font-size: 20px; line-height: 1.2; letter-spacing: var(--ls-head); font-stretch: var(--stretch-head, 100%); }
+.t-body { font-size: var(--fs-body); }
+.t-meta { font-size: 13px; color: var(--muted); }
+.t-data { font-family: var(--f-data); font-size: 14px; font-variant-numeric: tabular-nums; }
+.fonts-used { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* Compteurs */
+.counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--counter-gap); }
+.counter {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-sm); padding: 8px 10px;
+}
+.counter strong {
+  display: block; font-family: var(--f-head); font-weight: var(--w-head);
+  font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums;
+  font-stretch: var(--stretch-head, 100%);
+}
+.counter span { font-size: 12px; color: var(--muted); }
+
+/* Boutons */
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn-row + .btn-row { margin-top: 10px; }
+.btn {
+  height: var(--ctl-h);
+  padding: 0 var(--btn-px);
+  border-radius: var(--r-ctl);
+  border: 1px solid transparent;
+  font: var(--btn-w) var(--btn-fs)/1 var(--f-body);
+  letter-spacing: var(--btn-ls, 0);
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:focus-visible, .btn.is-focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+.btn-primary { background: var(--primary); color: var(--primary-ink); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.btn-secondary:hover { background: var(--hover); }
+.btn-ghost { background: transparent; color: var(--link); }
+.btn-ghost:hover { background: var(--hover); }
+.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger-line); }
+.btn-danger:hover { background: var(--danger-soft); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-note { font-size: 12px; color: var(--muted); }
+
+/* Champs */
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--field-gap); }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field label { font-size: 13px; font-weight: 600; }
+.field input, .field select, .field textarea {
+  width: 100%;
+  height: var(--ctl-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--field-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+.field textarea { height: auto; min-height: 72px; padding: 8px 10px; resize: vertical; }
+.field input.data { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.field input:focus, .field select:focus, .field textarea:focus,
+.field .is-focus {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--ring-soft);
+}
+.field .is-invalid { border-color: var(--danger); }
+.field .hint { font-size: 12px; color: var(--muted); }
+.field .hint.err { color: var(--danger); }
+
+/* Carte de contact */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+.relance-band { display: none; }
+.card-head { padding: var(--card-pad) var(--card-pad) 0; }
+.card-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.card-name {
+  margin: 0; flex: 1 1 100%;
+  font-family: var(--f-head); font-weight: var(--w-head);
+  font-size: 22px; line-height: 1.2; letter-spacing: var(--ls-head);
+  font-stretch: var(--stretch-head, 100%);
+}
+.card-sub { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.card-body { padding: var(--card-pad); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: 12px; color: var(--muted); margin-bottom: 1px; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts .data { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 14px; }
+.facts .empty { color: var(--muted); }
+.facts .wide { grid-column: 1 / -1; }
+.facts a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--won); }
+.card-foot {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  padding: 12px var(--card-pad);
+  border-top: 1px solid var(--line);
+  background: var(--foot-bg);
+}
+.card-foot .follow { font-size: 13px; color: var(--muted); }
+.card-foot .follow b { color: var(--ink); font-weight: 600; }
+.card-foot .actions { display: flex; gap: 8px; }
+
+.row-opposed {
+  margin-top: 10px;
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  padding: 10px var(--card-pad);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-card);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.row-opposed .data { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+
+/* =====================================================
+   1. Enodalis : la charte de la marque, appliquée à l'outil
+   ===================================================== */
+.t-enodalis {
+  --bg: #F6F5F0; --surface: #FFFFFF; --ink: #161B2C; --muted: #555B6B;
+  --line: #DDDCD1; --line-strong: #C4C3B6; --hover: #EFEEE7; --foot-bg: #FAF9F5; --field-bg: #FFFFFF;
+  --primary: #2E49E6; --primary-hover: #2239C4; --primary-ink: #FFFFFF;
+  --link: #2E49E6; --ring: #2E49E6; --ring-soft: rgba(46,73,230,.18);
+  --relance-bg: #2E49E6; --relance-ink: #FFFFFF;
+  --danger: #B42318; --danger-line: #E3A8A2; --danger-soft: #FCEEEC;
+  --badge-bg: #FFFFFF; --badge-line: #DDDCD1;
+  --s1: #C9CEE0; --s2: #9AA6E0; --s3: #6C80EA; --s4: #4A63E8; --s5: #2E49E6; --won: #1F8A5B; --off: #A6ACBC;
+  --f-head: "Space Grotesk", system-ui, sans-serif; --w-head: 600; --ls-head: -0.02em;
+  --f-body: "Instrument Sans", system-ui, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, monospace;
+  --fs-body: 15px;
+  --r-sm: 4px; --r-ctl: 6px; --r-card: 8px; --r-badge: 4px; --r-dot: 2px;
+  --ctl-h: 38px; --btn-px: 14px; --btn-fs: 14px; --btn-w: 600;
+  --pad-col: 28px; --card-pad: 18px; --field-gap: 14px; --counter-gap: 8px;
+  --card-shadow: 0 1px 0 #DDDCD1;
+}
+.t-enodalis .sys-mark { display: block; width: 44px; margin-bottom: 14px; }
+
+/* =====================================================
+   2. Registre : un outil de bureau dense, sans ornement
+   ===================================================== */
+.t-registre {
+  --bg: #E9EAEC; --surface: #FFFFFF; --ink: #1D2025; --muted: #5C6370;
+  --line: #D3D6DB; --line-strong: #B3B8C0; --hover: #F1F2F4; --foot-bg: #F6F7F8; --field-bg: #FFFFFF;
+  --primary: #1D2025; --primary-hover: #3A3F48; --primary-ink: #FFFFFF;
+  --link: #1D4ED8; --ring: #1D4ED8; --ring-soft: rgba(29,78,216,.16);
+  --relance-bg: #F2B705; --relance-ink: #1D2025;
+  --danger: #B42318; --danger-line: #B42318; --danger-soft: #FCEEEC;
+  --badge-bg: #F1F2F4; --badge-line: transparent;
+  --s1: #B3B8C0; --s2: #8C93A0; --s3: #646C7A; --s4: #434A57; --s5: #1D2025; --won: #15803D; --off: #B3B8C0;
+  --f-head: "Archivo", system-ui, sans-serif; --w-head: 700; --ls-head: -0.01em; --stretch-head: 78%;
+  --f-body: "Archivo", system-ui, sans-serif;
+  --f-data: "Archivo", system-ui, sans-serif;
+  --fs-body: 14px;
+  --r-sm: 2px; --r-ctl: 2px; --r-card: 2px; --r-badge: 2px; --r-dot: 0;
+  --ctl-h: 32px; --btn-px: 12px; --btn-fs: 13.5px; --btn-w: 600;
+  --pad-col: 22px; --card-pad: 14px; --field-gap: 10px; --counter-gap: 0px;
+  --card-shadow: none;
+}
+.t-registre .counters { border: 1px solid var(--line); background: var(--surface); }
+.t-registre .counter { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
+.t-registre .counter:nth-child(3n) { border-right: 0; }
+.t-registre .counter:nth-child(n+4) { border-top: 1px solid var(--line); }
+.t-registre .stage { padding-left: 7px; }
+.t-registre .card-head .relance { display: none; }
+.t-registre .relance-band {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 6px var(--card-pad);
+  background: var(--relance-bg); color: var(--relance-ink);
+  font-size: 13px; font-weight: 600;
+}
+.t-registre .facts { gap: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.t-registre .facts div { padding: 7px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.t-registre .facts dt { font-size: 11.5px; }
+.t-registre .card-body { padding-top: 12px; }
+
+/* =====================================================
+   3. Sauge : calme, aéré, lisible en fin de journée
+   ===================================================== */
+.t-sauge {
+  --bg: #EDF1EC; --surface: #FBFCFA; --ink: #1E2B24; --muted: #56655C;
+  --line: #D4DDD5; --line-strong: #B5C2B8; --hover: #E5ECE6; --foot-bg: #F3F6F2; --field-bg: #FFFFFF;
+  --primary: #2F5D46; --primary-hover: #244A37; --primary-ink: #FFFFFF;
+  --link: #2F5D46; --ring: #2F5D46; --ring-soft: rgba(47,93,70,.2);
+  --relance-bg: #F7DDE6; --relance-ink: #8E2349;
+  --danger: #A3302B; --danger-line: #DDA9A6; --danger-soft: #F8E8E7;
+  --badge-bg: #E5ECE6; --badge-line: transparent;
+  --s1: #B7C8BC; --s2: #8EAA97; --s3: #6A8E76; --s4: #4C7660; --s5: #2F5D46; --won: #C28A1C; --off: #A9B5AD;
+  --f-head: "Bricolage Grotesque", system-ui, sans-serif; --w-head: 650; --ls-head: -0.015em;
+  --f-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --f-data: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --fs-body: 15.5px;
+  --r-sm: 10px; --r-ctl: 999px; --r-card: 16px; --r-badge: 999px; --r-dot: 50%;
+  --ctl-h: 42px; --btn-px: 18px; --btn-fs: 15px; --btn-w: 700;
+  --pad-col: 32px; --card-pad: 22px; --field-gap: 16px; --counter-gap: 10px;
+  --card-shadow: 0 1px 2px rgba(30,43,36,.06), 0 8px 24px -12px rgba(30,43,36,.18);
+}
+.t-sauge .field input, .t-sauge .field select { padding: 0 16px; }
+.t-sauge .field textarea { border-radius: 14px; padding: 10px 16px; }
+.t-sauge .relance::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color .12s ease; }
+}
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <h1>Pipeline : trois design systems</h1>
+  <p>Le même contenu rendu trois fois. Choisis une colonne : elle deviendra le thème shadcn de l'app (couleurs, polices, rayons, hauteurs de contrôle). Toutes les données affichées sont fictives.</p>
+</header>
+
+<main class="columns">
+  <section class="theme t-enodalis" aria-labelledby="n1">
+    <div class="sys-head">
+      <svg class="sys-mark" viewBox="0 0 96 96" fill="none" aria-hidden="true"><path d="M8 30 C28 30 32 66 52 66 M8 48 C28 48 32 30 52 30 M8 66 C28 66 32 48 52 48" stroke="#161B2C" stroke-width="5" stroke-linecap="round"/><path d="M52 66 H88 M52 30 H88 M52 48 H88" stroke="#2E49E6" stroke-width="5" stroke-linecap="round"/></svg>
+      <h2 class="sys-name" id="n1">1. Enodalis</h2>
+      <p class="sys-pitch">La charte de la marque appliquée à l'outil : papier clair, encre bleu nuit, un bleu électrique réservé à l'action et à la relance. Les chiffres (SIREN, dates, CA) en chasse fixe.</p>
+    </div>
+    <div class="slot"></div>
+  </section>
+
+  <section class="theme t-registre" aria-labelledby="n2">
+    <div class="sys-head">
+      <h2 class="sys-name" id="n2">2. Registre</h2>
+      <p class="sys-pitch">Un outil de bureau dense : une seule famille, titres étroits, angles nets, fiche en grille comme un extrait de registre. La seule couleur vive est le jaune de la relance, posé en bandeau sur la fiche.</p>
+    </div>
+    <div class="slot"></div>
+  </section>
+
+  <section class="theme t-sauge" aria-labelledby="n3">
+    <div class="sys-head">
+      <h2 class="sys-name" id="n3">3. Sauge</h2>
+      <p class="sys-pitch">Calme et aéré : verts de sauge, formes arrondies, police conçue pour la lisibilité. Plus d'espace par prospect, moins de prospects à l'écran. La relance ressort en framboise.</p>
+    </div>
+    <div class="slot"></div>
+  </section>
+</main>
+
+<template id="content">
+  <section class="block">
+    <h3 class="block-title">Couleurs</h3>
+    <div class="swatches"></div>
+    <div class="stages">
+      <span class="stage" data-s="won">Gagné</span>
+      <span class="stage" data-s="5">Proposition envoyée</span>
+      <span class="stage" data-s="4">Démo faite</span>
+      <span class="stage" data-s="3">Démo réservée</span>
+      <span class="stage" data-s="2">Contacté</span>
+      <span class="stage" data-s="1">À contacter</span>
+      <span class="stage" data-s="sleep">En sommeil</span>
+      <span class="stage" data-s="lost">Perdu</span>
+      <span class="stage" data-s="opposed">Opposé</span>
+      <span class="relance">À relancer</span>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3 class="block-title">Typographie</h3>
+    <div class="type-specimen">
+      <div class="type-row"><small>34 / titre</small><span class="t-display">Pipeline</span></div>
+      <div class="type-row"><small>20 / section</small><span class="t-title">Proposition envoyée</span></div>
+      <div class="type-row"><small>corps</small><span class="t-body">Gère les flottes auto d'artisans, aucun outil de relance visible sur le site.</span></div>
+      <div class="type-row"><small>13 / méta</small><span class="t-meta">Trouvé dans l'annuaire des intermédiaires, le 9 décembre</span></div>
+      <div class="type-row"><small>données</small><span class="t-data">SIREN 123 456 789, CA 1 240 000 €</span></div>
+    </div>
+    <p class="fonts-used"></p>
+  </section>
+
+  <section class="block">
+    <h3 class="block-title">Compteurs</h3>
+    <div class="counters">
+      <div class="counter"><strong>2</strong><span>Gagné</span></div>
+      <div class="counter"><strong>5</strong><span>Proposition envoyée</span></div>
+      <div class="counter"><strong>3</strong><span>Démo faite</span></div>
+      <div class="counter"><strong>4</strong><span>Démo réservée</span></div>
+      <div class="counter"><strong>11</strong><span>Contacté</span></div>
+      <div class="counter"><strong>27</strong><span>À contacter</span></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3 class="block-title">Boutons</h3>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="button">Relancé</button>
+      <button class="btn btn-secondary" type="button">Changer d'étape</button>
+      <button class="btn btn-ghost" type="button">Voir la fiche</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" type="button">Marquer opposé</button>
+      <button class="btn btn-primary is-focus" type="button">Relancé</button>
+      <button class="btn btn-secondary" type="button" disabled>Relancé</button>
+      <span class="btn-note">principal, focus clavier, désactivé</span>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3 class="block-title">Champs</h3>
+    <div class="fields">
+      <div class="field wide">
+        <label>Nom de l'entreprise</label>
+        <input type="text" value="Courtage Exemple et Associés">
+      </div>
+      <div class="field">
+        <label>SIREN</label>
+        <input class="data is-invalid" type="text" value="123 456 78">
+        <span class="hint err">Le SIREN compte 9 chiffres.</span>
+      </div>
+      <div class="field">
+        <label>Étape</label>
+        <select>
+          <option>À contacter</option>
+          <option>Contacté</option>
+          <option>Démo réservée</option>
+          <option>Démo faite</option>
+          <option selected>Proposition envoyée</option>
+          <option>Gagné</option>
+          <option>Perdu</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Prochaine relance</label>
+        <input class="data is-focus" type="date" value="2026-12-14">
+      </div>
+      <div class="field">
+        <label>Ville</label>
+        <input type="text" placeholder="Ex. Rennes">
+        <span class="hint">Facultatif</span>
+      </div>
+      <div class="field wide">
+        <label>Raison de le contacter</label>
+        <textarea>Gère les flottes auto d'artisans, aucun outil de relance visible sur le site.</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3 class="block-title">Carte de contact (fiche dépliée)</h3>
+    <article class="card">
+      <div class="relance-band"><span>À relancer</span><span>prévue le 14 décembre</span></div>
+      <header class="card-head">
+        <div class="card-top">
+          <h4 class="card-name">Courtage Exemple et Associés</h4>
+          <span class="stage" data-s="5">Proposition envoyée</span>
+          <span class="relance">À relancer</span>
+        </div>
+        <p class="card-sub">Rennes, 6 à 9 salariés, courtiers en assurance auto</p>
+      </header>
+      <div class="card-body">
+        <dl class="facts">
+          <div><dt>Dirigeant</dt><dd>Camille Exemple</dd></div>
+          <div><dt>Téléphone</dt><dd class="data">01 00 00 00 00</dd></div>
+          <div><dt>E-mail</dt><dd><a href="#">contact@exemple.fr</a></dd></div>
+          <div><dt>Site</dt><dd><a href="#">exemple.fr</a></dd></div>
+          <div><dt>SIREN</dt><dd class="data">123 456 789</dd></div>
+          <div><dt>État</dt><dd><span class="state">Active</span></dd></div>
+          <div><dt>Chiffre d'affaires</dt><dd class="data">1 240 000 € (2025)</dd></div>
+          <div><dt>Trouvé dans</dt><dd>Annuaire des intermédiaires</dd></div>
+          <div class="wide"><dt>Raison de le contacter</dt><dd>Gère les flottes auto d'artisans, aucun outil de relance visible sur le site.</dd></div>
+        </dl>
+      </div>
+      <footer class="card-foot">
+        <span class="follow">Relance <b>2 sur 4</b>, prévue le <b>14 décembre</b></span>
+        <span class="actions">
+          <button class="btn btn-secondary" type="button">Changer d'étape</button>
+          <button class="btn btn-primary" type="button">Relancé</button>
+        </span>
+      </footer>
+    </article>
+    <div class="row-opposed">
+      <span>Assurances Fictives Sud <span class="data">987 654 321</span></span>
+      <span class="stage" data-s="opposed">Opposé</span>
+    </div>
+  </section>
+</template>
+
+<script>
+  const palettes = {
+    "t-enodalis": [
+      ["Papier", "#F6F5F0"], ["Encre", "#161B2C"], ["Bleu action", "#2E49E6"],
+      ["Texte second", "#555B6B"], ["Filet", "#DDDCD1"], ["Gagné", "#1F8A5B"]
+    ],
+    "t-registre": [
+      ["Fond", "#E9EAEC"], ["Graphite", "#1D2025"], ["Signal relance", "#F2B705"],
+      ["Texte second", "#5C6370"], ["Filet", "#D3D6DB"], ["Lien", "#1D4ED8"]
+    ],
+    "t-sauge": [
+      ["Brume", "#EDF1EC"], ["Forêt", "#1E2B24"], ["Sauge", "#2F5D46"],
+      ["Framboise", "#8E2349"], ["Filet", "#D4DDD5"], ["Gagné", "#C28A1C"]
+    ]
+  };
+  const fonts = {
+    "t-enodalis": "Space Grotesk pour les titres, Instrument Sans pour le texte, IBM Plex Mono pour les chiffres.",
+    "t-registre": "Archivo seule : étroite (78 %) et grasse pour les titres, normale pour le texte, chiffres tabulaires.",
+    "t-sauge": "Bricolage Grotesque pour les titres, Atkinson Hyperlegible pour le texte et les chiffres."
+  };
+  const tpl = document.getElementById("content");
+  document.querySelectorAll(".theme").forEach((col) => {
+    const key = [...col.classList].find((c) => c.startsWith("t-"));
+    const frag = tpl.content.cloneNode(true);
+    frag.querySelector(".swatches").innerHTML = palettes[key]
+      .map(([n, h]) => `<figure class="swatch"><div class="chip" style="background:${h}"></div><b>${n}</b><code>${h}</code></figure>`)
+      .join("");
+    frag.querySelector(".fonts-used").textContent = fonts[key];
+    // Des ids uniques par colonne pour relier étiquettes et champs.
+    frag.querySelectorAll(".field").forEach((f, i) => {
+      const id = `${key}-f${i}`;
+      f.querySelector("label").htmlFor = id;
+      f.querySelector("input, select, textarea").id = id;
+    });
+    col.querySelector(".slot").replaceWith(frag);
+  });
+</script>
+</body>
+</html>
